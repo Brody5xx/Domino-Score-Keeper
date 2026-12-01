@@ -47,3 +47,11 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Llaves y archivos secretos: NUNCA se suben al repositorio
+*.jks
+*.keystore
+*.pem
+*.p12
+llave*
+k64

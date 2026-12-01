@@ -1,0 +1,156 @@
+name: Construir DOMINO #1
+
+# Cada vez que se sube un cambio de la app a main, GitHub construye el APK (para
+# instalar en el celular) y el AAB (para subir a Google Play) y los deja en un
+# enlace fijo (Releases > latest). Tambien se puede lanzar a mano desde la pestana Actions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "artifacts/domino/**"
+      - "!artifacts/domino/actualizar.sh"
+      - "!artifacts/domino/archivos.txt"
+      - "!artifacts/domino/eliminar.txt"
+      - ".github/workflows/build-domino.yml"
+      - ".github/scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-domino
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - name: Revisar que esten los 4 secretos
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          faltan=""
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then faltan="$faltan $v"; fi
+          done
+          if [ -n "$faltan" ]; then
+            echo "::error::Faltan estos secretos en GitHub:$faltan"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Calcular el versionCode (siempre sube, empieza en 7)
+        run: echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 6))" >> "$GITHUB_ENV"
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile --filter "@workspace/domino..."
+
+      - name: Generar el proyecto Android
+        working-directory: artifacts/domino
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Preparar la llave de firma
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          test -s "$RUNNER_TEMP/release.jks" || { echo "::error::La llave quedo vacia. Revisa el secreto ANDROID_KEYSTORE_BASE64"; exit 1; }
+          echo "KS_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Comprobar que es la llave correcta (huella SHA-256)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          huella=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null \
+            | grep -m1 "SHA256:" | sed 's/.*SHA256: *//')
+          esperada="4C:2C:A6:98:26:97:8F:7E:8F:68:4D:BB:D8:36:42:F2:95:FC:25:37:A9:3E:97:8E:51:1C:0B:FA:BB:BD:6C:24"
+          echo "Huella de la llave: $huella"
+          if [ -z "$huella" ]; then
+            echo "::error::No pude abrir la llave. Revisa la contrasena y el alias en los secretos."
+            exit 1
+          fi
+          if [ "$huella" != "$esperada" ]; then
+            echo "::warning::La huella no coincide con la de EAS. Google Play podria rechazar el AAB."
+          fi
+
+      - name: Configurar firma y versionCode
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 .github/scripts/firmar_android.py
+
+      - name: Aceptar licencias del SDK de Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Construir APK y AAB
+        working-directory: artifacts/domino/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: Reunir los archivos
+        run: |
+          mkdir -p salida
+          cp artifacts/domino/android/app/build/outputs/apk/release/app-release.apk salida/domino.apk
+          cp artifacts/domino/android/app/build/outputs/bundle/release/app-release.aab salida/domino.aab
+          ls -l salida
+
+      - name: Mover la etiqueta latest a este cambio
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git tag -f latest
+          git push -f origin latest
+
+      - name: Publicar en el enlace fijo (Releases > latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: DOMINO #1 - ultima version
+          body: |
+            Construccion automatica.
+            versionCode: ${{ env.VERSION_CODE }}
+            Cambio: ${{ github.sha }}
+            - domino.apk: para instalar en el celular.
+            - domino.aab: para subir a Google Play Console.
+          files: |
+            salida/domino.apk
+            salida/domino.aab
+          make_latest: true
