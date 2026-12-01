@@ -154,3 +154,4 @@ jobs:
             salida/domino.apk
             salida/domino.aab
           make_latest: true
+# reintento con secretos nuevos
