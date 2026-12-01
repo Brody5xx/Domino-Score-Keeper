@@ -86,6 +86,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         run: |
+          echo "Tamano de la llave: $(wc -c < "$RUNNER_TEMP/release.jks") bytes"
+          echo "Largo contrasena: ${#ANDROID_KEYSTORE_PASSWORD}  Largo alias: ${#ANDROID_KEY_ALIAS}"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>&1 | sed -e 's/^/keytool: /' | head -12 || true
           huella=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null \
             | grep -m1 "SHA256:" | sed 's/.*SHA256: *//')
