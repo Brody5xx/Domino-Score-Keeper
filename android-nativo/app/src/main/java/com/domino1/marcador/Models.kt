@@ -12,7 +12,7 @@ val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "custom
 
 data class CustomSound(val id: String, val name: String, val path: String)
 
-data class Player(val id: String, val name: String, val color: String)
+data class Player(val id: String, val name: String, val color: String, val members: List<String> = emptyList())
 
 data class ScoreEntry(
     val id: String,
@@ -24,6 +24,7 @@ data class ScoreEntry(
     val deleted: Boolean = false,
     val recovered: Boolean = false,
     val history: List<Int> = emptyList(),
+    val by: String = "",
 )
 
 data class PreviousGame(
@@ -76,7 +77,11 @@ fun computeTotals(entries: List<ScoreEntry>): Map<String, Int> {
 
 // ---- JSON (mismo formato que la app anterior, para poder traer los datos guardados) ----
 
-private fun Player.toJson() = JSONObject().put("id", id).put("name", name).put("color", color)
+private fun Player.toJson(): JSONObject {
+    val o = JSONObject().put("id", id).put("name", name).put("color", color)
+    if (members.any { it.isNotBlank() }) o.put("members", JSONArray(members))
+    return o
+}
 
 private fun ScoreEntry.toJson(): JSONObject {
     val o = JSONObject().put("id", id).put("playerId", playerId).put("points", points)
@@ -86,6 +91,7 @@ private fun ScoreEntry.toJson(): JSONObject {
     if (deleted) o.put("deleted", true)
     if (recovered) o.put("recovered", true)
     if (history.isNotEmpty()) o.put("history", JSONArray(history))
+    if (by.isNotBlank()) o.put("by", by)
     return o
 }
 
@@ -111,6 +117,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
 
 private fun parsePlayer(o: JSONObject) = Player(
     o.optString("id"), o.optString("name"), o.optString("color", PLAYER_COLORS[0]),
+    o.optJSONArray("members")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
 )
 
 private fun parseEntry(o: JSONObject): ScoreEntry {
@@ -126,6 +133,7 @@ private fun parseEntry(o: JSONObject): ScoreEntry {
         deleted = o.optBoolean("deleted", false),
         recovered = o.optBoolean("recovered", false),
         history = hist,
+        by = o.optString("by", ""),
     )
 }
 

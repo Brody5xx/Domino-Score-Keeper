@@ -385,12 +385,13 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 color = parseColor(addPlayer.color),
                 name = translatePlayerName(addPlayer.name, t),
                 hasPartner = partnerOf(addPlayer.id) != null,
+                members = addPlayer.members,
                 t = t,
                 onDismiss = { addFor = null },
-                onAdd = { pts, extra, both ->
+                onAdd = { pts, extra, both, whoDid ->
                     val isTie = pts == 0
                     val useExtra = if (isTie) false else extra
-                    vm.addEntry(addPlayer.id, pts, useExtra, isTie)
+                    vm.addEntry(addPlayer.id, pts, useExtra, isTie, if (isTie) "" else whoDid)
                     if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, pts, useExtra, isTie) }
                     if (real.soundOn) {
                         val newTotal = (totals[addPlayer.id] ?: 0) + pts
@@ -443,14 +444,16 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             RenameDialog(
                 initialName = translatePlayerName(renamePlayer.name, t),
                 initialColor = renamePlayer.color,
+                initialMembers = renamePlayer.members,
                 favorites = s.favoriteColors,
                 onAddFav = { vm.addFavoriteColor(it) },
                 onRemoveFav = { vm.removeFavoriteColor(it) },
                 t = t,
                 onDismiss = { renameFor = null },
-                onSave = { name, color ->
+                onSave = { name, color, members ->
                     vm.setPlayerName(renamePlayer.id, name)
                     vm.setPlayerColor(renamePlayer.id, color)
+                    vm.setPlayerMembers(renamePlayer.id, members)
                     renameFor = null
                 },
             )
@@ -700,6 +703,10 @@ private fun EntryRow(
                     textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
                     modifier = Modifier.alpha(if (e.deleted) 0.5f else 1f),
                 )
+                if (e.by.isNotBlank()) {
+                    Text("· " + e.by, color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        modifier = Modifier.alpha(if (e.deleted) 0.5f else 1f))
+                }
                 if (e.recovered && !e.deleted) Badge(t.recovered, C.primary)
             }
             Box(Modifier.size(30.dp).hClickable(onClick = onEdit), contentAlignment = Alignment.Center) {
@@ -760,19 +767,21 @@ private fun AddDialog(
     color: Color,
     name: String,
     hasPartner: Boolean,
+    members: List<String>,
     t: Str,
     onDismiss: () -> Unit,
-    onAdd: (Int, Boolean, Boolean) -> Unit,
+    onAdd: (Int, Boolean, Boolean, String) -> Unit,
     onTie: (Boolean) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
     var extra by remember { mutableStateOf(false) }
     var both by remember { mutableStateOf(false) }
+    var who by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
         val v = text.toIntOrNull()
-        if (v != null && v >= 0) onAdd(v, extra, both) else onDismiss()
+        if (v != null && v >= 0) onAdd(v, extra, both, who) else onDismiss()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -796,6 +805,24 @@ private fun AddDialog(
                     colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
+                val names = members.filter { it.isNotBlank() }
+                if (names.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(t["whoDominated"], color = C.muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        names.forEach { n ->
+                            val sel = who == n
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) color.copy(alpha = 0.2f) else C.surface)
+                                    .border(1.5.dp, if (sel) color else C.border, RoundedCornerShape(10.dp))
+                                    .hClickable { who = if (sel) "" else n }.padding(vertical = 10.dp, horizontal = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(n, color = if (sel) color else C.fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1) }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 if (hasPartner) CheckRow(t.forBoth, both) { both = it }
                 CheckRow(t.extraToggle, extra) { extra = it }
@@ -862,14 +889,17 @@ private fun NumberDialog(
 private fun RenameDialog(
     initialName: String,
     initialColor: String,
+    initialMembers: List<String>,
     favorites: List<String>,
     onAddFav: (String) -> Unit,
     onRemoveFav: (String) -> Unit,
     t: Str,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, List<String>) -> Unit,
 ) {
     var name by remember { mutableStateOf(initialName) }
+    var m1 by remember { mutableStateOf(initialMembers.getOrElse(0) { "" }) }
+    var m2 by remember { mutableStateOf(initialMembers.getOrElse(1) { "" }) }
     var color by remember { mutableStateOf(initialColor) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -883,10 +913,25 @@ private fun RenameDialog(
                     singleLine = true,
                     textStyle = TextStyle(color = parseColor(color), fontSize = 20.sp, fontWeight = FontWeight.Bold),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onSave(name, color) }),
+                    keyboardActions = KeyboardActions(onDone = { onSave(name, color, listOf(m1, m2)) }),
                     colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(14.dp))
+                Text(t["membersTitle"], color = C.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = m1, onValueChange = { if (it.length <= 20) m1 = it }, singleLine = true,
+                        placeholder = { Text(t.defaultPlayer(1), color = C.muted, fontSize = 14.sp) },
+                        textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = m2, onValueChange = { if (it.length <= 20) m2 = it }, singleLine = true,
+                        placeholder = { Text(t.defaultPlayer(2), color = C.muted, fontSize = 14.sp) },
+                        textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 Text(t.pickColor, color = C.muted, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
@@ -935,7 +980,7 @@ private fun RenameDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(name, color) }, colors = ButtonDefaults.buttonColors(containerColor = parseColor(color), contentColor = Color.Black)) {
+            Button(onClick = { onSave(name, color, listOf(m1, m2)) }, colors = ButtonDefaults.buttonColors(containerColor = parseColor(color), contentColor = Color.Black)) {
                 Text(t.save, fontWeight = FontWeight.Bold)
             }
         },

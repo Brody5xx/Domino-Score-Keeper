@@ -83,8 +83,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun newId() = System.currentTimeMillis().toString() + UUID.randomUUID().toString().take(6)
 
-    fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean) = update { s ->
-        s.copy(entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie))
+    fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean, by: String = "") = update { s ->
+        s.copy(entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie, by = by))
     }
 
     fun editEntry(entryId: String, points: Int) = update { s ->
@@ -106,6 +106,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun setPlayerName(playerId: String, name: String) = update { s ->
         val n = name.trim()
         if (n.isEmpty()) s else s.copy(players = s.players.map { if (it.id == playerId) it.copy(name = n) else it })
+    }
+
+    fun setPlayerMembers(playerId: String, members: List<String>) = update { s ->
+        val clean = members.map { it.trim().take(20) }
+        s.copy(players = s.players.map { if (it.id == playerId) it.copy(members = if (clean.all { m -> m.isEmpty() }) emptyList() else clean) else it })
     }
 
     fun setPlayerColor(playerId: String, color: String) = update { s ->
