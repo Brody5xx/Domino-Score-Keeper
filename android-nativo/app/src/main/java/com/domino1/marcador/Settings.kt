@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.remember
@@ -76,13 +77,16 @@ private val BG_CHOICES = listOf(
 )
 
 @Composable
-private fun SettingChip(text: String, selected: Boolean, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun SettingChip(text: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.clip(shape)
             .background(if (selected) C.primary.copy(alpha = 0.18f) else C.card)
             .border(1.5.dp, if (selected) C.primary else C.border, shape)
-            .hClickable(onClick = onClick)
+            .then(
+                if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier.hClickable(onClick = onClick),
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -113,6 +117,9 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
     val scrollState = rememberScrollState()
     var soundPick by remember { mutableStateOf<Pair<String, String>?>(null) }
     var fileTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingFile by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+    var askName by remember { mutableStateOf(false) }
+    var soundName by remember { mutableStateOf("") }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val target = fileTarget
         if (uri != null && target != null) {
@@ -132,6 +139,15 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                 if (path != null) {
                     vm.setTeamSound(target.first, target.second, "file:$path")
                     Sfx.play("file:$path")
+                    var nm = "Sonido"
+                    try {
+                        ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                            if (c.moveToFirst()) nm = c.getString(0).substringBeforeLast('.').take(24)
+                        }
+                    } catch (_: Throwable) {}
+                    soundName = nm
+                    askName = false
+                    pendingFile = Triple(target.first, target.second, path)
                 }
             }
         }
@@ -159,10 +175,52 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        pendingFile?.let { (pid, ev, path) ->
+            if (!askName) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { pendingFile = null },
+                    containerColor = C.card,
+                    title = { Text(t["sndAskTitle"], color = C.fg, fontWeight = FontWeight.Bold) },
+                    text = { Text(t["sndAskMsg"], color = C.muted, fontSize = 15.sp) },
+                    confirmButton = {
+                        androidx.compose.material3.Button(
+                            onClick = { askName = true },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = C.primary, contentColor = Color.Black),
+                        ) { Text(t["sndYes"], fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { pendingFile = null }) { Text(t["sndNo"], color = C.fg) } },
+                )
+            } else {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { pendingFile = null; askName = false },
+                    containerColor = C.card,
+                    title = { Text(t["sndNameTitle"], color = C.fg, fontWeight = FontWeight.Bold) },
+                    text = {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = soundName, onValueChange = { if (it.length <= 24) soundName = it }, singleLine = true,
+                            label = { Text(t["sndNameHint"]) },
+                            textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 18.sp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                vm.addCustomSound(soundName, path)
+                                pendingFile = null; askName = false
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = C.primary, contentColor = Color.Black),
+                        ) { Text(t.save, fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { pendingFile = null; askName = false }) { Text(t.cancel, color = C.fg) } },
+                )
+            }
+        }
         soundPick?.let { (pid, ev) ->
             SoundPickerDialog(
                 s, t, pid, ev,
                 onSet = { vm.setTeamSound(pid, ev, it) },
+                onDelete = { vm.removeCustomSound(it) },
                 onPickFile = { fileTarget = pid to ev; audioPicker.launch(arrayOf("audio/*")) },
                 onClose = { soundPick = null },
             )
@@ -220,7 +278,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(t[key], color = C.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                        Text(Sfx.label(Sfx.spec(s, p.id, ev), t), color = C.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        Text(Sfx.label(Sfx.spec(s, p.id, ev), t, s), color = C.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -288,9 +346,25 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
 @Composable
 private fun SoundPickerDialog(
     s: GameState, t: Str, playerId: String, event: String,
-    onSet: (String?) -> Unit, onPickFile: () -> Unit, onClose: () -> Unit,
+    onSet: (String?) -> Unit, onDelete: (String) -> Unit, onPickFile: () -> Unit, onClose: () -> Unit,
 ) {
     val current = Sfx.spec(s, playerId, event)
+    var delId by remember { mutableStateOf<String?>(null) }
+    delId?.let { id ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { delId = null },
+            containerColor = C.card,
+            title = { Text(t["sndDeleteTitle"], color = C.fg, fontWeight = FontWeight.Bold) },
+            text = { Text(s.customSounds.firstOrNull { it.id == id }?.name ?: "", color = C.muted, fontSize = 15.sp) },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = { onDelete(id); delId = null },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = C.destructive, contentColor = Color.White),
+                ) { Text(t.deleteConfirm, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { delId = null }) { Text(t.cancel, color = C.fg) } },
+        )
+    }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         containerColor = C.card,
@@ -312,7 +386,16 @@ private fun SoundPickerDialog(
                         }
                     }
                 }
-                SettingChip(t["sndPick"] + if (current.startsWith("file:")) "  ✓" else "", current.startsWith("file:")) { onPickFile() }
+                s.customSounds.forEach { cs ->
+                    val spec = "file:" + cs.path
+                    SettingChip(cs.name, s.teamSounds["$playerId:$event"] == spec, onLongClick = { delId = cs.id }) {
+                        onSet(spec); Sfx.play(spec)
+                    }
+                }
+                if (s.customSounds.isNotEmpty()) {
+                    Text(t["sndDeleteHint"], color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp)
+                }
+                SettingChip(t["sndPick"]) { onPickFile() }
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text(t.close, color = C.primary, fontWeight = FontWeight.Bold) } },

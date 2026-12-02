@@ -258,7 +258,8 @@ object Sfx {
             else -> DEFAULT_ADD
         }
 
-    fun label(spec: String, t: Str): String = when {
+    fun label(spec: String, t: Str, s: GameState? = null): String = when {
+        spec.startsWith("file:") -> s?.customSounds?.firstOrNull { "file:" + it.path == spec }?.name ?: t["sndMine"]
         spec == "off" -> t["sndOff"]
         spec.startsWith("tone:") -> NAMES.getOrElse(spec.removePrefix("tone:").toIntOrNull() ?: 0) { "Ding" }
         spec.startsWith("file:") -> t["sndMine"]

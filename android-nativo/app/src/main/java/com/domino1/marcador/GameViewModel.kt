@@ -181,6 +181,18 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(teamSounds = if (spec == null) s.teamSounds - k else s.teamSounds + (k to spec))
     }
 
+    fun addCustomSound(name: String, path: String) = update { s ->
+        val clean = name.trim().ifBlank { "Sonido" }.take(24)
+        s.copy(customSounds = s.customSounds + CustomSound(newId(), clean, path))
+    }
+
+    fun removeCustomSound(id: String) = update { s ->
+        val cs = s.customSounds.firstOrNull { it.id == id } ?: return@update s
+        val spec = "file:" + cs.path
+        try { java.io.File(cs.path).delete() } catch (_: Throwable) {}
+        s.copy(customSounds = s.customSounds - cs, teamSounds = s.teamSounds.filterValues { it != spec })
+    }
+
     fun setSound(on: Boolean) = update { s -> s.copy(soundOn = on) }
 
     fun addFavoriteColor(hex: String) = update { s ->
