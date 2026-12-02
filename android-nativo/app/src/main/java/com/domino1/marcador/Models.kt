@@ -45,6 +45,7 @@ data class GameState(
     val textSize: String = "medium",
     val favoriteColors: List<String> = emptyList(),
     val soundOn: Boolean = true,
+    val teamSounds: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun default(lang: String) = GameState(
@@ -101,6 +102,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("textSize", textSize)
     .put("favoriteColors", JSONArray(favoriteColors))
     .put("soundOn", soundOn)
+    .put("teamSounds", JSONObject(teamSounds as Map<*, *>))
     .put("previousGames", JSONArray(previousGames.map { it.toJson() }))
 
 private fun parsePlayer(o: JSONObject) = Player(
@@ -152,6 +154,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         customBgUri = if (o.isNull("customBgUri")) null else o.optString("customBgUri").ifBlank { null },
         textSize = o.optString("textSize", "medium").let { if (it in listOf("small", "medium", "large")) it else "medium" },
         soundOn = o.optBoolean("soundOn", true),
+        teamSounds = o.optJSONObject("teamSounds")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
         favoriteColors = (o.optJSONArray("favoriteColors")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()).filter { it.startsWith("#") }.take(24),
     )
 }

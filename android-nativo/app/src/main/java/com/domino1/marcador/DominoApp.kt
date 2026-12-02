@@ -267,7 +267,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).scrollbar(listState),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -396,7 +396,14 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, pts, useExtra, isTie) }
                     if (real.soundOn) {
                         val newTotal = (totals[addPlayer.id] ?: 0) + pts
-                        if (pts > 0 && newTotal >= s.target) Sfx.win() else Sfx.add()
+                        val rivalTotal = partnerOf(addPlayer.id)?.let { totals[it.id] ?: 0 }
+                        val won = pts > 0 && newTotal >= s.target && (totals[addPlayer.id] ?: 0) < s.target
+                        val ev = when {
+                            won && rivalTotal == 0 -> "shutout"
+                            won -> "win"
+                            else -> "add"
+                        }
+                        Sfx.play(Sfx.spec(real, addPlayer.id, ev))
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     addFor = null
@@ -404,6 +411,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 onTie = { both ->
                     vm.addEntry(addPlayer.id, 0, false, true)
                     if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, 0, false, true) }
+                    if (real.soundOn) Sfx.play(Sfx.spec(real, addPlayer.id, "add"))
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     addFor = null
                 },

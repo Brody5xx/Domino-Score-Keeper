@@ -24,6 +24,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -104,6 +110,33 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val scrollState = rememberScrollState()
+    var soundPick by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var fileTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val target = fileTarget
+        if (uri != null && target != null) {
+            scope.launch {
+                val path = withContext(Dispatchers.IO) {
+                    try {
+                        val dir = File(ctx.filesDir, "sonidos").apply { mkdirs() }
+                        val out = File(dir, target.first + "_" + target.second + "_" + System.currentTimeMillis() + ".snd")
+                        ctx.contentResolver.openInputStream(uri)?.use { input ->
+                            out.outputStream().use { input.copyTo(it) }
+                        }
+                        if (out.length() > 0) out.absolutePath else null
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                if (path != null) {
+                    vm.setTeamSound(target.first, target.second, "file:$path")
+                    Sfx.play("file:$path")
+                }
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -126,7 +159,15 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(C.bg).systemBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
+        soundPick?.let { (pid, ev) ->
+            SoundPickerDialog(
+                s, t, pid, ev,
+                onSet = { vm.setTeamSound(pid, ev, it) },
+                onPickFile = { fileTarget = pid to ev; audioPicker.launch(arrayOf("audio/*")) },
+                onClose = { soundPick = null },
+            )
+        }
+        Column(Modifier.fillMaxSize().background(C.bg).systemBarsPadding().navigationBarsPadding().padding(start = 18.dp, end = 10.dp, bottom = 8.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -137,7 +178,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(24.dp))
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).scrollbar(scrollState).verticalScroll(scrollState).padding(end = 8.dp)) {
                 Section(t["languageTitle"]) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         LANGS.forEach { (code, flag, key) ->
@@ -156,6 +197,34 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingChip(t["soundOn"], s.soundOn) { vm.setSound(true) }
                         SettingChip(t["soundOff"], !s.soundOn) { vm.setSound(false) }
+                    }
+                }
+                Section(t["teamSoundsTitle"]) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        s.players.forEach { p ->
+                            val col = parseColor(p.color)
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.card)
+                                    .border(1.dp, C.border, RoundedCornerShape(14.dp)).padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(12.dp).clip(CircleShape).background(col))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(translatePlayerName(p.name, t), color = col, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                }
+                                listOf("add" to "evAdd", "win" to "evWin", "shutout" to "evShutout").forEach { (ev, key) ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.surface)
+                                            .hClickable { soundPick = p.id to ev }.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(t[key], color = C.fg, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        Text(Sfx.label(Sfx.spec(s, p.id, ev), t), color = C.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 Section(t["bgTitle"]) {
@@ -210,10 +279,44 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                 }
                 Spacer(Modifier.height(12.dp))
                 ActionButton(Modifier.fillMaxWidth(), t["tutorialShowAgain"], null) { onTutorial() }
-                Spacer(Modifier.height(90.dp))
+                Spacer(Modifier.height(130.dp))
             }
         }
     }
+}
+
+@Composable
+private fun SoundPickerDialog(
+    s: GameState, t: Str, playerId: String, event: String,
+    onSet: (String?) -> Unit, onPickFile: () -> Unit, onClose: () -> Unit,
+) {
+    val current = Sfx.spec(s, playerId, event)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = C.card,
+        title = {
+            val p = s.players.firstOrNull { it.id == playerId }
+            Text((p?.let { translatePlayerName(it.name, t) + " · " } ?: "") + t[when (event) { "win" -> "evWin"; "shutout" -> "evShutout"; else -> "evAdd" }], color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        },
+        text = {
+            val sc = rememberScrollState()
+            Column(Modifier.heightIn(max = 420.dp).scrollbar(sc).verticalScroll(sc).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val opts = listOf("default" to t["sndDefault"], "off" to t["sndOff"]) + Sfx.NAMES.mapIndexed { i, n -> "tone:$i" to n }
+                opts.forEach { (spec, label) ->
+                    val sel = if (spec == "default") s.teamSounds["$playerId:$event"] == null else current == spec && s.teamSounds["$playerId:$event"] != null
+                    SettingChip(label, sel) {
+                        if (spec == "default") {
+                            onSet(null); Sfx.play(Sfx.spec(s.copy(teamSounds = s.teamSounds - "$playerId:$event"), playerId, event))
+                        } else {
+                            onSet(spec); Sfx.play(spec)
+                        }
+                    }
+                }
+                SettingChip(t["sndPick"] + if (current.startsWith("file:")) "  ✓" else "", current.startsWith("file:")) { onPickFile() }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text(t.close, color = C.primary, fontWeight = FontWeight.Bold) } },
+    )
 }
 
 @Composable

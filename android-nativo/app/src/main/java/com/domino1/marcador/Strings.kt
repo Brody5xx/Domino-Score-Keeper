@@ -95,9 +95,9 @@ fun translatePlayerName(name: String, s: Str): String {
 }
 
 private val EXTRA: Map<String, Map<String, String>> = mapOf(
-    "es" to mapOf("soundTitle" to "Sonidos", "soundOn" to "Sonidos activados", "soundOff" to "Sonidos apagados"),
-    "en" to mapOf("soundTitle" to "Sounds", "soundOn" to "Sounds on", "soundOff" to "Sounds off"),
-    "pt" to mapOf("soundTitle" to "Sons", "soundOn" to "Sons ligados", "soundOff" to "Sons desligados"),
-    "fr" to mapOf("soundTitle" to "Sons", "soundOn" to "Sons activés", "soundOff" to "Sons désactivés"),
-    "it" to mapOf("soundTitle" to "Suoni", "soundOn" to "Suoni attivi", "soundOff" to "Suoni disattivati"),
+    "es" to mapOf("teamSoundsTitle" to "Sonidos por equipo", "evAdd" to "Al anotar", "evWin" to "Al ganar", "evShutout" to "Gana y el otro no anotó", "sndOff" to "Sin sonido", "sndDefault" to "Predeterminado", "sndPick" to "Elegir de mi celular", "sndMine" to "Mi sonido", "soundTitle" to "Sonidos", "soundOn" to "Sonidos activados", "soundOff" to "Sonidos apagados"),
+    "en" to mapOf("teamSoundsTitle" to "Team sounds", "evAdd" to "When scoring", "evWin" to "When winning", "evShutout" to "Wins, other team scored 0", "sndOff" to "No sound", "sndDefault" to "Default", "sndPick" to "Pick from my phone", "sndMine" to "My sound", "soundTitle" to "Sounds", "soundOn" to "Sounds on", "soundOff" to "Sounds off"),
+    "pt" to mapOf("teamSoundsTitle" to "Sons por equipe", "evAdd" to "Ao pontuar", "evWin" to "Ao vencer", "evShutout" to "Vence e o outro não pontuou", "sndOff" to "Sem som", "sndDefault" to "Padrão", "sndPick" to "Escolher do meu celular", "sndMine" to "Meu som", "soundTitle" to "Sons", "soundOn" to "Sons ligados", "soundOff" to "Sons desligados"),
+    "fr" to mapOf("teamSoundsTitle" to "Sons par équipe", "evAdd" to "En marquant", "evWin" to "En gagnant", "evShutout" to "Gagne, adversaire à 0", "sndOff" to "Aucun son", "sndDefault" to "Par défaut", "sndPick" to "Choisir sur mon téléphone", "sndMine" to "Mon son", "soundTitle" to "Sons", "soundOn" to "Sons activés", "soundOff" to "Sons désactivés"),
+    "it" to mapOf("teamSoundsTitle" to "Suoni per squadra", "evAdd" to "Quando segna", "evWin" to "Quando vince", "evShutout" to "Vince, avversario a 0", "sndOff" to "Nessun suono", "sndDefault" to "Predefinito", "sndPick" to "Scegli dal telefono", "sndMine" to "Il mio suono", "soundTitle" to "Suoni", "soundOn" to "Suoni attivi", "soundOff" to "Suoni disattivati"),
 )

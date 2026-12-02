@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
@@ -159,13 +160,156 @@ val InterFont = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.inter_extrabold, androidx.compose.ui.text.font.FontWeight.ExtraBold),
 )
 
+/** Sonidos: 8 melodias sintetizadas + archivos de audio elegidos por el usuario. */
 object Sfx {
-    private var tg: android.media.ToneGenerator? = null
-    private fun gen(): android.media.ToneGenerator? {
-        if (tg == null) tg = try { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 60) } catch (e: Throwable) { null }
-        return tg
+    val NAMES = listOf("Ding", "Pop", "Arpa", "Campana", "Magia", "Láser", "Fanfarria", "Victoria")
+    const val DEFAULT_ADD = "tone:0"
+    const val DEFAULT_WIN = "tone:6"
+    const val DEFAULT_SHUTOUT = "tone:7"
+
+    // (frecuencia inicial, frecuencia final, milisegundos)
+    private val MEL: List<List<Triple<Double, Double, Int>>> = listOf(
+        listOf(Triple(1046.5, 1046.5, 240)),
+        listOf(Triple(440.0, 440.0, 50), Triple(880.0, 880.0, 110)),
+        listOf(Triple(523.25, 523.25, 90), Triple(659.25, 659.25, 90), Triple(783.99, 783.99, 90), Triple(1046.5, 1046.5, 220)),
+        listOf(Triple(880.0, 880.0, 650)),
+        listOf(Triple(783.99, 783.99, 70), Triple(987.77, 987.77, 70), Triple(1174.7, 1174.7, 70), Triple(1568.0, 1568.0, 320)),
+        listOf(Triple(1800.0, 300.0, 260)),
+        listOf(Triple(523.25, 523.25, 110), Triple(523.25, 523.25, 110), Triple(523.25, 523.25, 110), Triple(659.25, 659.25, 260), Triple(783.99, 783.99, 480)),
+        listOf(Triple(523.25, 523.25, 100), Triple(659.25, 659.25, 100), Triple(783.99, 783.99, 100), Triple(1046.5, 1046.5, 100), Triple(783.99, 783.99, 90), Triple(1046.5, 1046.5, 620)),
+    )
+    private const val RATE = 22050
+    private val cache = HashMap<Int, ShortArray>()
+    private var last: android.media.AudioTrack? = null
+    private var mp: android.media.MediaPlayer? = null
+
+    private fun synth(i: Int): ShortArray = cache.getOrPut(i) {
+        val out = ArrayList<Short>()
+        var phase = 0.0
+        for ((f0, f1, ms) in MEL[i]) {
+            val n = RATE * ms / 1000
+            for (k in 0 until n) {
+                val p = k.toDouble() / n
+                val f = f0 + (f1 - f0) * p
+                phase += 2 * Math.PI * f / RATE
+                val env = (if (k < 110) k / 110.0 else 1.0) * Math.exp(-3.2 * p)
+                val v = (Math.sin(phase) + 0.3 * Math.sin(2 * phase)) * env * 0.55
+                out.add((v * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort())
+            }
+        }
+        out.toShortArray()
     }
-    fun add() { try { gen()?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 90) } catch (_: Throwable) {} }
-    fun win() { try { gen()?.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 350) } catch (_: Throwable) {} }
-    fun undo() { try { gen()?.startTone(android.media.ToneGenerator.TONE_PROP_NACK, 120) } catch (_: Throwable) {} }
+
+    private fun playTone(i: Int) {
+        try {
+            val data = synth(i.coerceIn(0, MEL.size - 1))
+            last?.release()
+            val tr = android.media.AudioTrack.Builder()
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder().setSampleRate(RATE)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build(),
+                )
+                .setBufferSizeInBytes(data.size * 2)
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .build()
+            tr.write(data, 0, data.size)
+            tr.play()
+            last = tr
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun playFile(path: String) {
+        try {
+            mp?.release()
+            val m = android.media.MediaPlayer()
+            m.setDataSource(path)
+            m.prepare()
+            m.setOnCompletionListener { it.release(); if (mp === it) mp = null }
+            m.start()
+            mp = m
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                try { if (mp === m) { m.release(); mp = null } } catch (_: Throwable) {}
+            }, 8000)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** spec: "off", "tone:N" o "file:/ruta". */
+    fun play(spec: String) {
+        when {
+            spec.startsWith("tone:") -> playTone(spec.removePrefix("tone:").toIntOrNull() ?: 0)
+            spec.startsWith("file:") -> playFile(spec.removePrefix("file:"))
+        }
+    }
+
+    fun undo() = playTone(1)
+
+    fun spec(s: GameState, playerId: String, event: String): String =
+        s.teamSounds["$playerId:$event"] ?: when (event) {
+            "win" -> DEFAULT_WIN
+            "shutout" -> DEFAULT_SHUTOUT
+            else -> DEFAULT_ADD
+        }
+
+    fun label(spec: String, t: Str): String = when {
+        spec == "off" -> t["sndOff"]
+        spec.startsWith("tone:") -> NAMES.getOrElse(spec.removePrefix("tone:").toIntOrNull() ?: 0) { "Ding" }
+        spec.startsWith("file:") -> t["sndMine"]
+        else -> spec
+    }
+}
+
+/** Barra de desplazamiento visible (para listas con scroll normal). */
+fun Modifier.scrollbar(state: androidx.compose.foundation.ScrollState): Modifier = composed {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        if (state.isScrollInProgress) 0.9f else 0.45f, androidx.compose.animation.core.tween(300), label = "barra",
+    )
+    this.drawWithContent {
+        drawContent()
+        val max = state.maxValue
+        if (max > 0) {
+            val h = size.height
+            val thumb = (h * h / (h + max)).coerceAtLeast(40f)
+            val y = (h - thumb) * state.value / max
+            drawRoundRect(
+                Color(0xFF22C55E).copy(alpha = alpha), Offset(size.width - 7.dp.toPx(), y), Size(5.dp.toPx(), thumb),
+                androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+            )
+        }
+    }
+}
+
+/** Barra de desplazamiento para LazyColumn. */
+fun Modifier.scrollbar(state: androidx.compose.foundation.lazy.LazyListState): Modifier = composed {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        if (state.isScrollInProgress) 0.9f else 0.45f, androidx.compose.animation.core.tween(300), label = "barraL",
+    )
+    this.drawWithContent {
+        drawContent()
+        val info = state.layoutInfo
+        val total = info.totalItemsCount
+        val vis = info.visibleItemsInfo
+        if (total > 0 && vis.isNotEmpty()) {
+            val h = size.height
+            val avg = vis.sumOf { it.size }.toFloat() / vis.size
+            val contentH = avg * total
+            val first = vis.first()
+            val scrolled = first.index * avg - first.offset
+            if (contentH > h + 1) {
+                val thumb = (h * h / contentH).coerceIn(40f, h)
+                val y = ((h - thumb) * (scrolled / (contentH - h).coerceAtLeast(1f))).coerceIn(0f, h - thumb)
+                drawRoundRect(
+                    Color(0xFF22C55E).copy(alpha = alpha), Offset(size.width - 7.dp.toPx(), y), Size(5.dp.toPx(), thumb),
+                    androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                )
+            }
+        }
+    }
 }
