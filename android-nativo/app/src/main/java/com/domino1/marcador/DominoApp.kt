@@ -201,7 +201,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Refresh, null, tint = C.muted, modifier = Modifier.size(18.dp))
+                Icon(Fi.RotateCcw, null, tint = C.muted, modifier = Modifier.size(18.dp))
                 TextButton(onClick = { vm.undoReset(); if (real.soundOn) Sfx.undo(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
                     Text(t["undo"].uppercase(), color = C.primary, fontWeight = FontWeight.ExtraBold)
                 }
@@ -215,7 +215,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (tournamentOn) {
-                    Text("🏆", fontSize = 22.sp)
+                    Icon(Fi.Trophy, null, tint = C.primary, modifier = Modifier.size(22.dp))
                     Text(t["tournamentMode"], color = C.primary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 } else {
                     val isCustom = s.target != 100 && s.target != 200
@@ -232,14 +232,14 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                             .border(1.dp, if (tournamentOn) C.primary else C.border, RoundedCornerShape(12.dp))
                             .hClickable { tvm.setActive(!ts.active) },
                         contentAlignment = Alignment.Center,
-                    ) { Text("🏆", fontSize = 20.sp) }
+                    ) { Icon(Fi.Trophy, null, tint = if (tournamentOn) C.primary else C.muted, modifier = Modifier.size(20.dp)) }
                 }
                 Box(
                     Modifier.tutTag("settings").size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
                         .border(1.dp, C.border, RoundedCornerShape(12.dp))
                         .hClickable { showSettings = true },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Settings, null, tint = C.fg, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Fi.Settings, null, tint = C.muted, modifier = Modifier.size(22.dp)) }
             }
 
             if (tournamentOn) {
@@ -295,7 +295,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                                         .hClickable { restartMesaIdx = i },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Filled.Refresh, null, tint = C.destructive, modifier = Modifier.size(15.dp))
+                                    Icon(Fi.RotateCcw, null, tint = C.destructive, modifier = Modifier.size(15.dp))
                                 }
                             }
                             PairRow(s.players.getOrNull(i * 2), s.players.getOrNull(i * 2 + 1)) { p, m -> card(p, m) }
@@ -307,24 +307,21 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     }
                 }
                 item {
-                    Row(
-                        Modifier.fillMaxWidth().dashedBorder().padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Box(
-                            Modifier.size(48.dp).hClickable { vm.setMesas(s.mesas - 1) },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("−", color = C.destructive, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${s.mesas}", color = C.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(8.dp))
-                            Text(t.mesaTitle, color = C.muted, fontSize = 16.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (s.mesas == 0) {
+                            Stepper(
+                                word = t["playerSingular"], value = "${s.players.size}/8", wordFirst = true,
+                                canMinus = s.players.size > 2, canPlus = s.players.size < 8,
+                                onMinus = { vm.setPlayerCount(s.players.size - 1) },
+                                onPlus = { vm.setPlayerCount(s.players.size + 1) },
+                            )
                         }
-                        Box(
-                            Modifier.size(48.dp).hClickable { vm.setMesas(s.mesas + 1) },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("+", color = C.primary, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        Stepper(
+                            word = t.mesaTitle, value = "${s.mesas}", wordFirst = false,
+                            canMinus = s.mesas > 0, canPlus = s.mesas < 20,
+                            onMinus = { vm.setMesas(if (s.mesas <= 2) 0 else s.mesas - 1) },
+                            onPlus = { vm.setMesas(if (s.mesas == 0) 2 else s.mesas + 1) },
+                        )
                     }
                 }
             }
@@ -336,13 +333,14 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    Modifier.tutTag("history").height(48.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.tutTag("history").height(42.dp).clip(RoundedCornerShape(12.dp))
                         .background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp))
                         .hClickable { showHistory = true }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(t.previous, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(Fi.Archive, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                    Text(t.previous, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     if (s.previousGames.isNotEmpty()) {
                         Box(
                             Modifier.size(22.dp).clip(CircleShape).background(C.primary),
@@ -351,18 +349,18 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     }
                 }
                 Row(
-                    Modifier.weight(1f).tutTag("restart").height(48.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.weight(1f).tutTag("restart").height(42.dp).clip(RoundedCornerShape(12.dp))
                         .border(1.5.dp, C.destructive, RoundedCornerShape(12.dp))
                         .background(C.card)
                         .hClickable { showRestart = true },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(Icons.Filled.Refresh, null, tint = C.destructive, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(Fi.RotateCcw, null, tint = C.destructive, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(7.dp))
                     Text(
                         if (s.mesas > 0) t.restartAll else t.restart,
-                        color = C.destructive, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        color = C.destructive, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -373,8 +371,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                Text("?", color = C.muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(10.dp))
+                Icon(Fi.HelpCircle, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(t["tutorialShowAgain"], color = C.muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             }
@@ -534,7 +532,7 @@ private fun SearchField(value: String, t: Str, onChange: (String) -> Unit) {
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Search, null, tint = C.muted, modifier = Modifier.size(20.dp))
+        Icon(Fi.Search, null, tint = C.muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         androidx.compose.foundation.text.BasicTextField(
             value = value,
@@ -620,7 +618,7 @@ private fun PlayerCard(
                 name, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
-            Icon(Icons.Filled.Edit, null, tint = color, modifier = Modifier.size(12.dp).alpha(0.6f))
+            Icon(Fi.Edit2, null, tint = color, modifier = Modifier.size(12.dp).alpha(0.6f))
             if (won) {
                 Box(Modifier.clip(RoundedCornerShape(6.dp)).background(color).padding(horizontal = 6.dp, vertical = 2.dp)) {
                     Text(t.won, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -647,7 +645,7 @@ private fun PlayerCard(
                 .clip(CircleShape)
                 .border(2.dp, color, CircleShape).hClickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.Add, null, tint = color, modifier = Modifier.size(26.dp)) }
+        ) { Icon(Fi.Plus, null, tint = color, modifier = Modifier.size(26.dp)) }
 
         if (entries.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
@@ -705,11 +703,11 @@ private fun EntryRow(
                 if (e.recovered && !e.deleted) Badge(t.recovered, C.primary)
             }
             Box(Modifier.size(30.dp).hClickable(onClick = onEdit), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Edit, null, tint = C.muted, modifier = Modifier.size(15.dp))
+                Icon(Fi.Edit2, null, tint = C.muted, modifier = Modifier.size(15.dp))
             }
             Box(Modifier.size(30.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
                 Icon(
-                    if (e.deleted) Icons.Filled.Refresh else Icons.Filled.Delete, null,
+                    if (e.deleted) Fi.RotateCcw else Fi.Trash2, null,
                     tint = if (e.deleted) C.muted else C.destructive, modifier = Modifier.size(15.dp),
                 )
             }
@@ -994,7 +992,7 @@ private fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -
                                     Text("${t.gameTarget}: ${g.target}", color = C.muted, fontSize = 12.sp)
                                 }
                                 Box(Modifier.size(34.dp).hClickable { deleteId = g.id }, contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(18.dp))
+                                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
                                 }
                             }
                             Spacer(Modifier.height(6.dp))
@@ -1028,5 +1026,39 @@ private fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -
             vm.clearPreviousGames()
             clearAll = false
         }
+    }
+}
+
+
+@Composable
+private fun Stepper(
+    word: String, value: String, wordFirst: Boolean,
+    canMinus: Boolean, canPlus: Boolean, onMinus: () -> Unit, onPlus: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().dashedBorder().padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.height(42.dp).padding(horizontal = 14.dp).alpha(if (canMinus) 1f else 0.3f)
+                .hClickable(enabled = canMinus, onClick = onMinus),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Fi.Minus, null, tint = C.destructive, modifier = Modifier.size(18.dp)) }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (wordFirst) {
+                Text(word, color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Spacer(Modifier.width(6.dp))
+                Text(value, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                Text(value, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(6.dp))
+                Text(word, color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
+        Box(
+            Modifier.height(42.dp).padding(horizontal = 14.dp).alpha(if (canPlus) 1f else 0.3f)
+                .hClickable(enabled = canPlus, onClick = onPlus),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Fi.Plus, null, tint = C.primary, modifier = Modifier.size(18.dp)) }
     }
 }

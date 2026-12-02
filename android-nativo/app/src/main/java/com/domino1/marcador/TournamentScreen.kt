@@ -152,7 +152,7 @@ private fun ColorRow(selected: String, onPick: (String) -> Unit) {
                     .border(if (on) 2.dp else 0.dp, Color.White, CircleShape)
                     .hClickable { onPick(hex) },
                 contentAlignment = Alignment.Center,
-            ) { if (on) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+            ) { if (on) Icon(Fi.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
         }
     }
 }
@@ -201,7 +201,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t["groupPairs"], color = C.fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary, RoundedCornerShape(12.dp)).hClickable { groupPairs = maxOf(1, groupPairs - 1) }, contentAlignment = Alignment.Center) {
-                        Text("−", color = C.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Icon(Fi.Minus, null, tint = C.primary, modifier = Modifier.size(18.dp))
                     }
                     SmallField(
                         groupPairs.toString(),
@@ -209,7 +209,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                         "1", Modifier.width(68.dp).padding(horizontal = 6.dp), KeyboardType.Number, bold = true, center = true,
                     )
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary, RoundedCornerShape(12.dp)).hClickable { groupPairs = minOf(100, groupPairs + 1) }, contentAlignment = Alignment.Center) {
-                        Text("+", color = C.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Icon(Fi.Plus, null, tint = C.primary, modifier = Modifier.size(18.dp))
                     }
                 }
                 BigButton(
@@ -248,7 +248,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 Text(t["tournament"].uppercase() + " (${s.teams.size})", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (s.teams.isNotEmpty()) {
                     Row(Modifier.hClickable { vm.clearTeams() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(15.dp))
+                        Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(t["clearAllTeams"], color = C.destructive, fontSize = 13.sp)
                     }
@@ -271,7 +271,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 }
                 ColorRow(team.color) { vm.setTeamColor(team.id, it) }
                 Row(Modifier.hClickable { vm.removeTeam(team.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(16.dp))
+                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(t["removePair"], color = C.destructive, fontSize = 14.sp)
                 }
@@ -385,7 +385,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
             Hearts(s.lives, tm.lives)
             if (isWinner) {
                 Box(Modifier.padding(top = 4.dp).size(18.dp).clip(CircleShape).background(C.primary), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(12.dp))
+                    Icon(Fi.Check, null, tint = Color.Black, modifier = Modifier.size(12.dp))
                 }
             }
         }
@@ -405,7 +405,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                         if (editing) t["doneEditing"] else t["swapPairs"], if (editing) C.primary else C.muted,
                     ) { editing = !editing; swapSel = null }
                     if (!editing) {
-                        HeaderAction({ Icon(Icons.Filled.Refresh, null, tint = C.muted, modifier = Modifier.size(18.dp)) }, t["shuffleTeams"], C.muted) { vm.regenerateRound() }
+                        HeaderAction({ Icon(Fi.RotateCcw, null, tint = C.muted, modifier = Modifier.size(18.dp)) }, t["shuffleTeams"], C.muted) { vm.regenerateRound() }
                     }
                 }
             }
@@ -418,7 +418,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Search, null, tint = if (notFound) C.destructive else C.muted, modifier = Modifier.size(18.dp).hClickable { runSearch() })
+            Icon(Fi.Search, null, tint = if (notFound) C.destructive else C.muted, modifier = Modifier.size(18.dp).hClickable { runSearch() })
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = query, onValueChange = { query = it; notFound = false }, singleLine = true,
@@ -432,7 +432,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 },
             )
             if (query.isNotEmpty()) {
-                Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(18.dp).hClickable { query = ""; notFound = false })
+                Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(18.dp).hClickable { query = ""; notFound = false })
             }
         }
         if (notFound) Text(t.searchNotFound, color = C.destructive, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
@@ -537,7 +537,7 @@ private fun PlayDialog(s: TournamentState, m: TournamentMatch, vm: TournamentVie
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t["playMatch"], color = C.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(22.dp).hClickable(onClick = onClose))
+                Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(22.dp).hClickable(onClick = onClose))
             }
             Text("${nm(a)} ${t["vs"]} ${nm(b)}", color = C.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 

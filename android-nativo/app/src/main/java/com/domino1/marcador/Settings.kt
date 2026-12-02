@@ -233,7 +233,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
             ) {
                 Text(SETTINGS_TITLE[t.lang] ?: "Ajustes", color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Box(Modifier.size(44.dp).hClickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(24.dp))
+                    Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(24.dp))
                 }
             }
             Column(Modifier.weight(1f).scrollbar(scrollState).verticalScroll(scrollState).padding(end = 8.dp)) {
@@ -411,7 +411,7 @@ private fun ActionButton(modifier: Modifier, text: String, share: Boolean?, onCl
         horizontalArrangement = Arrangement.Center,
     ) {
         if (share != null) {
-            Icon(if (share) Icons.Filled.Share else Icons.Filled.Star, null, tint = C.muted, modifier = Modifier.size(18.dp))
+            Icon(if (share) Fi.Share2 else Fi.Star, null, tint = C.muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(text, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
