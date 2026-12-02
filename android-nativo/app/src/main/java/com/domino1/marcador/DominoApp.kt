@@ -814,9 +814,23 @@ private fun AddDialog(
             Modifier.fillMaxWidth(0.86f).clip(RoundedCornerShape(20.dp)).background(C.card)
                 .border(1.dp, C.border, RoundedCornerShape(20.dp)).padding(24.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Text(t.pointsFor + " ", color = C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(name, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            val projected by androidx.compose.animation.core.animateIntAsState(currentTotal + pts, tween(250), label = "suma")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f)) {
+                    Text(t.pointsFor + " ", color = C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(name, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (pts > 0) {
+                        Text("$currentTotal + $pts =", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Spacer(Modifier.width(5.dp))
+                    }
+                    Text("$projected", color = color, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                }
             }
             Spacer(Modifier.height(10.dp))
             androidx.compose.foundation.text.BasicTextField(
