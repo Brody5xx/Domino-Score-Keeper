@@ -112,8 +112,12 @@ private fun lastWinners(s: GameState): Set<String> {
 
 @Composable
 fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
-    val s by vm.state.collectAsState()
+    val real by vm.state.collectAsState()
     val ts by tvm.state.collectAsState()
+    var tutStep by remember { mutableStateOf<Int?>(null) }
+    val tournamentOn = ts.active && tutStep == null
+    val demo = remember(real.lang) { tutorialDemoState(real.lang) }
+    val s = if (tutStep != null) demo.copy(lang = real.lang, bgTheme = real.bgTheme, customBgUri = real.customBgUri, textSize = real.textSize) else real
     val t = remember(s.lang) { strings(s.lang) }
     val totals = remember(s.entries) { computeTotals(s.entries) }
     val glow = remember(s.players, s.entries, s.mesas) { lastWinners(s) }
@@ -168,35 +172,35 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (ts.active) {
+                if (tournamentOn) {
                     Text("🏆", fontSize = 22.sp)
                     Text(t["tournamentMode"], color = C.primary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 } else {
                     val isCustom = s.target != 100 && s.target != 200
                     TargetChip("100", s.target == 100) { vm.setTarget(100) }
-                    TargetChip("200", s.target == 200) { vm.setTarget(200) }
-                    TargetChip(if (isCustom) s.target.toString() else "...", isCustom) { showCustom = true }
+                    TargetChip("200", s.target == 200, Modifier.tutTag("chip200")) { vm.setTarget(200) }
+                    TargetChip(if (isCustom) s.target.toString() else "...", isCustom, Modifier.tutTag("chipCustom")) { showCustom = true }
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t["tournamentShort"], color = if (ts.active) C.primary else C.muted, fontSize = 10.sp)
+                    Text(t["tournamentShort"], color = if (tournamentOn) C.primary else C.muted, fontSize = 10.sp)
                     Box(
-                        Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (ts.active) C.primary.copy(alpha = 0.18f) else C.card)
-                            .border(1.dp, if (ts.active) C.primary else C.border, RoundedCornerShape(12.dp))
+                        Modifier.tutTag("trophy").size(46.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (tournamentOn) C.primary.copy(alpha = 0.18f) else C.card)
+                            .border(1.dp, if (tournamentOn) C.primary else C.border, RoundedCornerShape(12.dp))
                             .clickable { tvm.setActive(!ts.active) },
                         contentAlignment = Alignment.Center,
                     ) { Text("🏆", fontSize = 20.sp) }
                 }
                 Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
+                    Modifier.tutTag("settings").size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
                         .border(1.dp, C.border, RoundedCornerShape(12.dp))
                         .clickable { showSettings = true },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Settings, null, tint = C.fg, modifier = Modifier.size(22.dp)) }
             }
 
-            if (ts.active) {
+            if (tournamentOn) {
                 TournamentScreen(tvm, t, Modifier.weight(1f).fillMaxWidth())
             } else {
             if (s.mesas > 0) {
@@ -281,7 +285,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    Modifier.height(48.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.tutTag("history").height(48.dp).clip(RoundedCornerShape(12.dp))
                         .background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp))
                         .clickable { showHistory = true }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -296,7 +300,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     }
                 }
                 Row(
-                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.weight(1f).tutTag("restart").height(48.dp).clip(RoundedCornerShape(12.dp))
                         .border(1.5.dp, C.destructive, RoundedCornerShape(12.dp))
                         .background(C.card)
                         .clickable { showRestart = true },
@@ -310,6 +314,17 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         color = C.destructive, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     )
                 }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp).height(46.dp)
+                    .clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.border, RoundedCornerShape(12.dp))
+                    .clickable { tutStep = 0 },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text("?", color = C.muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(10.dp))
+                Text(t["tutorialShowAgain"], color = C.muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             }
         }
@@ -407,7 +422,11 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         }
 
         if (showSettings) {
-            SettingsDialog(s, t, vm) { showSettings = false }
+            SettingsDialog(s, t, vm, onTutorial = { showSettings = false; tutStep = 0 }) { showSettings = false }
+        }
+
+        tutStep?.let { st ->
+            TutorialOverlay(st, t, onStep = { tutStep = it }, onClose = { tutStep = null })
         }
     }
 }
@@ -424,11 +443,11 @@ private fun PairRow(a: Player?, b: Player?, card: @Composable (Player, Modifier)
 }
 
 @Composable
-private fun TargetChip(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun TargetChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     val color = if (selected) C.primary else Color(0xFF9A9AAA)
     Box(
-        Modifier.height(48.dp)
+        modifier.height(48.dp)
             .clip(shape)
             .background(if (selected) C.primary.copy(alpha = 0.18f) else Color.Transparent)
             .border(2.dp, color, shape)
@@ -551,15 +570,23 @@ private fun PlayerCard(
             color = C.muted, fontSize = 15.sp,
         )
         Box(
-            Modifier.padding(top = 10.dp, bottom = 14.dp).size(52.dp).clip(CircleShape)
+            Modifier.padding(top = 10.dp, bottom = 14.dp).size(52.dp)
+                .then(if (player.id == "p1") Modifier.tutTag("addCasa") else Modifier)
+                .clip(CircleShape)
                 .border(2.dp, color, CircleShape).clickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Add, null, tint = color, modifier = Modifier.size(26.dp)) }
 
         if (entries.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
-                entries.reversed().forEach { (num, e) ->
-                    EntryRow(num, e, color, t, { onEdit(e) }, { onDelete(e) })
+                entries.reversed().forEachIndexed { idx, (num, e) ->
+                    val rowTag = when {
+                        player.id == "p1" && idx == 0 -> "entryCasaFirst"
+                        player.id == "p2" && e.deleted -> "entryVisitDeleted"
+                        else -> null
+                    }
+                    val eyeTag = if (player.id == "p1" && e.edited) "eyeCasa" else null
+                    EntryRow(num, e, color, t, rowTag, eyeTag, { onEdit(e) }, { onDelete(e) })
                 }
             }
         }
@@ -573,11 +600,13 @@ private fun EntryRow(
     e: ScoreEntry,
     color: Color,
     t: Str,
+    rowTag: String?,
+    eyeTag: String?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().then(if (rowTag != null) Modifier.tutTag(rowTag) else Modifier)) {
         HorizontalDivider(color = C.muted.copy(alpha = 0.2f))
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             FlowRow(
@@ -589,7 +618,7 @@ private fun EntryRow(
                 if (e.extra) Badge(t.extraLabel, C.primary)
                 if (e.tie || e.points == 0) Badge(t.tieLabel, Color(0xFFF59E0B))
                 if (e.edited) {
-                    Box(Modifier.clickable { open = !open }) { Badge(t.edited, C.muted) }
+                    Box(Modifier.then(if (eyeTag != null) Modifier.tutTag(eyeTag) else Modifier).clickable { open = !open }) { Badge(t.edited, C.muted) }
                 }
                 Text(
                     "+${e.points}", color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,

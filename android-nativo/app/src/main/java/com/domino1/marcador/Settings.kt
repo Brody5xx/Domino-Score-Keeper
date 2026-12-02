@@ -100,7 +100,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) {
+fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -202,6 +202,8 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit)
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                ActionButton(Modifier.fillMaxWidth(), t["tutorialShowAgain"], null) { onTutorial() }
                 Spacer(Modifier.height(90.dp))
             }
         }
@@ -209,15 +211,17 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit)
 }
 
 @Composable
-private fun ActionButton(modifier: Modifier, text: String, share: Boolean, onClick: () -> Unit) {
+private fun ActionButton(modifier: Modifier, text: String, share: Boolean?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier.height(50.dp).clip(shape).background(C.card).border(1.5.dp, C.border, shape).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(if (share) Icons.Filled.Share else Icons.Filled.Star, null, tint = C.muted, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        if (share != null) {
+            Icon(if (share) Icons.Filled.Share else Icons.Filled.Star, null, tint = C.muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Text(text, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
