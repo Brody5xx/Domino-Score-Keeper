@@ -38,7 +38,9 @@ class MainActivity : ComponentActivity() {
                     else -> 1f
                 }
                 CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * mult)) {
-                    DominoApp(vm, tvm)
+                    androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontFamily = InterFont)) {
+                        DominoApp(vm, tvm)
+                    }
                 }
             }
         }

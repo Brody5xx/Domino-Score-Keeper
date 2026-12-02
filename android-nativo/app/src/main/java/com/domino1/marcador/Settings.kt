@@ -76,7 +76,7 @@ private fun SettingChip(text: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.clip(shape)
             .background(if (selected) C.primary.copy(alpha = 0.18f) else C.card)
             .border(1.5.dp, if (selected) C.primary else C.border, shape)
-            .clickable(onClick = onClick)
+            .hClickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -133,7 +133,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(SETTINGS_TITLE[t.lang] ?: "Ajustes", color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).hClickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(24.dp))
                 }
             }
@@ -214,7 +214,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
 private fun ActionButton(modifier: Modifier, text: String, share: Boolean?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Row(
-        modifier.height(50.dp).clip(shape).background(C.card).border(1.5.dp, C.border, shape).clickable(onClick = onClick),
+        modifier.height(50.dp).clip(shape).background(C.card).border(1.5.dp, C.border, shape).hClickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

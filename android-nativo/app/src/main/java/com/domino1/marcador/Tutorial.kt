@@ -151,18 +151,18 @@ fun TutorialOverlay(step: Int, t: Str, onStep: (Int) -> Unit, onClose: () -> Uni
                 if (!last) {
                     Text(
                         t["tutorialSkip"], color = C.muted, fontSize = 14.sp,
-                        modifier = Modifier.clickable(onClick = onClose).padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.hClickable(onClick = onClose).padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 }
                 if (step > 0) {
                     Text(
                         t["tutorialBack"], color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { onStep(step - 1) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.hClickable { onStep(step - 1) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 }
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(C.primary)
-                        .clickable { if (last) onClose() else onStep(step + 1) }
+                        .hClickable { if (last) onClose() else onStep(step + 1) }
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                 ) {
                     Text(if (last) t["tutorialDone"] else t["tutorialNext"], color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold)

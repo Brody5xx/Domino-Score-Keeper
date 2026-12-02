@@ -10,6 +10,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -188,14 +190,14 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         Modifier.tutTag("trophy").size(46.dp).clip(RoundedCornerShape(12.dp))
                             .background(if (tournamentOn) C.primary.copy(alpha = 0.18f) else C.card)
                             .border(1.dp, if (tournamentOn) C.primary else C.border, RoundedCornerShape(12.dp))
-                            .clickable { tvm.setActive(!ts.active) },
+                            .hClickable { tvm.setActive(!ts.active) },
                         contentAlignment = Alignment.Center,
                     ) { Text("🏆", fontSize = 20.sp) }
                 }
                 Box(
                     Modifier.tutTag("settings").size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
                         .border(1.dp, C.border, RoundedCornerShape(12.dp))
-                        .clickable { showSettings = true },
+                        .hClickable { showSettings = true },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.Settings, null, tint = C.fg, modifier = Modifier.size(22.dp)) }
             }
@@ -241,7 +243,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                                 Box(
                                     Modifier.size(30.dp).clip(CircleShape)
                                         .border(1.dp, C.destructive, CircleShape)
-                                        .clickable { restartMesaIdx = i },
+                                        .hClickable { restartMesaIdx = i },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(Icons.Filled.Refresh, null, tint = C.destructive, modifier = Modifier.size(15.dp))
@@ -262,7 +264,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Box(
-                            Modifier.size(48.dp).clickable { vm.setMesas(s.mesas - 1) },
+                            Modifier.size(48.dp).hClickable { vm.setMesas(s.mesas - 1) },
                             contentAlignment = Alignment.Center,
                         ) { Text("−", color = C.destructive, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -271,7 +273,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                             Text(t.mesaTitle, color = C.muted, fontSize = 16.sp)
                         }
                         Box(
-                            Modifier.size(48.dp).clickable { vm.setMesas(s.mesas + 1) },
+                            Modifier.size(48.dp).hClickable { vm.setMesas(s.mesas + 1) },
                             contentAlignment = Alignment.Center,
                         ) { Text("+", color = C.primary, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
                     }
@@ -287,7 +289,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 Row(
                     Modifier.tutTag("history").height(48.dp).clip(RoundedCornerShape(12.dp))
                         .background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp))
-                        .clickable { showHistory = true }.padding(horizontal = 16.dp),
+                        .hClickable { showHistory = true }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -303,7 +305,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     Modifier.weight(1f).tutTag("restart").height(48.dp).clip(RoundedCornerShape(12.dp))
                         .border(1.5.dp, C.destructive, RoundedCornerShape(12.dp))
                         .background(C.card)
-                        .clickable { showRestart = true },
+                        .hClickable { showRestart = true },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -318,7 +320,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp).height(46.dp)
                     .clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.border, RoundedCornerShape(12.dp))
-                    .clickable { tutStep = 0 },
+                    .hClickable { tutStep = 0 },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
@@ -382,6 +384,9 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             RenameDialog(
                 initialName = translatePlayerName(renamePlayer.name, t),
                 initialColor = renamePlayer.color,
+                favorites = s.favoriteColors,
+                onAddFav = { vm.addFavoriteColor(it) },
+                onRemoveFav = { vm.removeFavoriteColor(it) },
                 t = t,
                 onDismiss = { renameFor = null },
                 onSave = { name, color ->
@@ -451,7 +456,7 @@ private fun TargetChip(text: String, selected: Boolean, modifier: Modifier = Mod
             .clip(shape)
             .background(if (selected) C.primary.copy(alpha = 0.18f) else Color.Transparent)
             .border(2.dp, color, shape)
-            .clickable(onClick = onClick)
+            .hClickable(onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -544,7 +549,7 @@ private fun PlayerCard(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            Modifier.fillMaxWidth().background(color.copy(alpha = 0.15f)).clickable(onClick = onRename)
+            Modifier.fillMaxWidth().background(color.copy(alpha = 0.15f)).hClickable(onClick = onRename)
                 .padding(horizontal = 8.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -561,9 +566,15 @@ private fun PlayerCard(
                 }
             }
         }
+        val shown by androidx.compose.animation.core.animateIntAsState(total, tween(450), label = "marcador")
+        val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+        LaunchedEffect(total) {
+            pop.snapTo(1.12f)
+            pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 400f))
+        }
         Text(
-            "$total", color = if (won) color else C.fg, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(top = 6.dp),
+            "$shown", color = if (won) color else C.fg, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(top = 6.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
         )
         Text(
             if (won) t.victory else t.remaining(maxOf(0, target - total)),
@@ -573,7 +584,7 @@ private fun PlayerCard(
             Modifier.padding(top = 10.dp, bottom = 14.dp).size(52.dp)
                 .then(if (player.id == "p1") Modifier.tutTag("addCasa") else Modifier)
                 .clip(CircleShape)
-                .border(2.dp, color, CircleShape).clickable(onClick = onAdd),
+                .border(2.dp, color, CircleShape).hClickable(onClick = onAdd),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Add, null, tint = color, modifier = Modifier.size(26.dp)) }
 
@@ -618,7 +629,7 @@ private fun EntryRow(
                 if (e.extra) Badge(t.extraLabel, C.primary)
                 if (e.tie || e.points == 0) Badge(t.tieLabel, Color(0xFFF59E0B))
                 if (e.edited) {
-                    Box(Modifier.then(if (eyeTag != null) Modifier.tutTag(eyeTag) else Modifier).clickable { open = !open }) { Badge(t.edited, C.muted) }
+                    Box(Modifier.then(if (eyeTag != null) Modifier.tutTag(eyeTag) else Modifier).hClickable { open = !open }) { Badge(t.edited, C.muted) }
                 }
                 Text(
                     "+${e.points}", color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,
@@ -627,10 +638,10 @@ private fun EntryRow(
                 )
                 if (e.recovered && !e.deleted) Badge(t.recovered, C.primary)
             }
-            Box(Modifier.size(30.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(30.dp).hClickable(onClick = onEdit), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Edit, null, tint = C.muted, modifier = Modifier.size(15.dp))
             }
-            Box(Modifier.size(30.dp).clickable(onClick = onDelete), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(30.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
                 Icon(
                     if (e.deleted) Icons.Filled.Refresh else Icons.Filled.Delete, null,
                     tint = if (e.deleted) C.muted else C.destructive, modifier = Modifier.size(15.dp),
@@ -667,7 +678,7 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 @Composable
 private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().hClickable { onChange(!checked) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(
@@ -781,11 +792,14 @@ private fun NumberDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RenameDialog(
     initialName: String,
     initialColor: String,
+    favorites: List<String>,
+    onAddFav: (String) -> Unit,
+    onRemoveFav: (String) -> Unit,
     t: Str,
     onDismiss: () -> Unit,
     onSave: (String, String) -> Unit,
@@ -797,7 +811,7 @@ private fun RenameDialog(
         containerColor = C.card,
         title = { Text(t.renameTitle, color = C.fg, fontWeight = FontWeight.Bold) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= 24) name = it },
@@ -820,9 +834,38 @@ private fun RenameDialog(
                         Box(
                             Modifier.size(36.dp).clip(CircleShape).background(parseColor(hex))
                                 .border(if (sel) 3.dp else 0.dp, Color.White, CircleShape)
-                                .clickable { color = hex },
+                                .hClickable(bounce = true) { color = hex },
                         )
                     }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(t.colorWheelLabel, color = C.muted, fontSize = 13.sp)
+                Text(t.colorWheelHint, color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ColorWheel(current = parseColor(color), onPick = { color = it }, wheelSize = 210.dp)
+                }
+                Spacer(Modifier.height(8.dp))
+                val isFav = favorites.any { it.equals(color, true) }
+                TextButton(onClick = { if (!isFav) onAddFav(color) }, enabled = !isFav) {
+                    Text(t.saveFavoriteColor, color = if (isFav) C.muted else parseColor(color), fontWeight = FontWeight.Bold)
+                }
+                Text(t.favoriteColors, color = C.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                if (favorites.isEmpty()) {
+                    Text(t.noFavoriteColors, color = C.muted.copy(alpha = 0.7f), fontSize = 12.sp)
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        favorites.forEach { hex ->
+                            val sel = hex.equals(color, true)
+                            Box(
+                                Modifier.size(36.dp).clip(CircleShape).background(parseColor(hex))
+                                    .border(if (sel) 3.dp else 0.dp, Color.White, CircleShape)
+                                    .combinedClickable(onClick = { color = hex }, onLongClick = { onRemoveFav(hex) }),
+                            )
+                        }
+                    }
+                    Text(t.removeFavoriteColor + " (mantén presionado)", color = C.muted.copy(alpha = 0.6f), fontSize = 10.sp)
                 }
             }
         },
@@ -883,7 +926,7 @@ private fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -
                                     Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     Text("${t.gameTarget}: ${g.target}", color = C.muted, fontSize = 12.sp)
                                 }
-                                Box(Modifier.size(34.dp).clickable { deleteId = g.id }, contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(34.dp).hClickable { deleteId = g.id }, contentAlignment = Alignment.Center) {
                                     Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(18.dp))
                                 }
                             }

@@ -122,7 +122,7 @@ private fun BigButton(text: String, enabled: Boolean = true, color: Color = C.pr
     Box(
         modifier.height(50.dp).clip(shape)
             .background(if (enabled) color else C.border)
-            .clickable(enabled = enabled, onClick = onClick),
+            .hClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = if (enabled) Color.Black else C.muted, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -136,7 +136,7 @@ private fun NumChip(text: String, active: Boolean, onClick: () -> Unit) {
         Modifier.size(width = 44.dp, height = 40.dp).clip(shape)
             .background(if (active) C.primary.copy(alpha = 0.18f) else C.card)
             .border(1.5.dp, if (active) C.primary else C.border, shape)
-            .clickable(onClick = onClick),
+            .hClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(text, color = if (active) C.primary else C.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
 }
@@ -150,7 +150,7 @@ private fun ColorRow(selected: String, onPick: (String) -> Unit) {
             Box(
                 Modifier.size(28.dp).clip(CircleShape).background(parseColor(hex))
                     .border(if (on) 2.dp else 0.dp, Color.White, CircleShape)
-                    .clickable { onPick(hex) },
+                    .hClickable { onPick(hex) },
                 contentAlignment = Alignment.Center,
             ) { if (on) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
         }
@@ -200,7 +200,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 ColorRow(groupColor) { groupColor = it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(t["groupPairs"], color = C.fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary, RoundedCornerShape(12.dp)).clickable { groupPairs = maxOf(1, groupPairs - 1) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary, RoundedCornerShape(12.dp)).hClickable { groupPairs = maxOf(1, groupPairs - 1) }, contentAlignment = Alignment.Center) {
                         Text("−", color = C.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     SmallField(
@@ -208,7 +208,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                         { v -> val d = v.filter(Char::isDigit); groupPairs = if (d.isEmpty()) 1 else d.toInt().coerceIn(1, 100) },
                         "1", Modifier.width(68.dp).padding(horizontal = 6.dp), KeyboardType.Number, bold = true, center = true,
                     )
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary, RoundedCornerShape(12.dp)).clickable { groupPairs = minOf(100, groupPairs + 1) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary, RoundedCornerShape(12.dp)).hClickable { groupPairs = minOf(100, groupPairs + 1) }, contentAlignment = Alignment.Center) {
                         Text("+", color = C.primary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -247,7 +247,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t["tournament"].uppercase() + " (${s.teams.size})", color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (s.teams.isNotEmpty()) {
-                    Row(Modifier.clickable { vm.clearTeams() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.hClickable { vm.clearTeams() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(t["clearAllTeams"], color = C.destructive, fontSize = 13.sp)
@@ -270,7 +270,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                     SmallField(team.p2, { vm.setTeamPlayer(team.id, 2, it) }, translatePlayerName("Jugador ${idx * 2 + 2}", t), Modifier.weight(1f))
                 }
                 ColorRow(team.color) { vm.setTeamColor(team.id, it) }
-                Row(Modifier.clickable { vm.removeTeam(team.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.hClickable { vm.removeTeam(team.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(t["removePair"], color = C.destructive, fontSize = 14.sp)
@@ -292,7 +292,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
 
 @Composable
 private fun HeaderAction(icon: @Composable () -> Unit, label: String, color: Color, onClick: () -> Unit) {
-    Column(Modifier.width(66.dp).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(66.dp).hClickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(C.card).border(1.dp, C.border, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
@@ -364,7 +364,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
             mod.clip(shape)
                 .background(if (isWinner) C.primary.copy(alpha = 0.12f) else Color.Transparent)
                 .border(if (selected) 2.dp else if (editing) 1.dp else 0.dp, if (selected) C.primary else C.muted, shape)
-                .clickable(enabled = editing) {
+                .hClickable(enabled = editing) {
                     if (swapSel == null) swapSel = teamId
                     else if (swapSel == teamId) swapSel = null
                     else {
@@ -418,7 +418,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Search, null, tint = if (notFound) C.destructive else C.muted, modifier = Modifier.size(18.dp).clickable { runSearch() })
+            Icon(Icons.Filled.Search, null, tint = if (notFound) C.destructive else C.muted, modifier = Modifier.size(18.dp).hClickable { runSearch() })
             Spacer(Modifier.width(10.dp))
             BasicTextField(
                 value = query, onValueChange = { query = it; notFound = false }, singleLine = true,
@@ -432,7 +432,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                 },
             )
             if (query.isNotEmpty()) {
-                Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(18.dp).clickable { query = ""; notFound = false })
+                Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(18.dp).hClickable { query = ""; notFound = false })
             }
         }
         if (notFound) Text(t.searchNotFound, color = C.destructive, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp))
@@ -492,7 +492,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
                             val done = m.winnerId != null
                             Box(
                                 Modifier.padding(top = 10.dp).fillMaxWidth().height(42.dp).clip(RoundedCornerShape(10.dp))
-                                    .background(if (done) C.input else C.primary).clickable { playId = m.id },
+                                    .background(if (done) C.input else C.primary).hClickable { playId = m.id },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -537,7 +537,7 @@ private fun PlayDialog(s: TournamentState, m: TournamentMatch, vm: TournamentVie
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t["playMatch"], color = C.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(22.dp).clickable(onClick = onClose))
+                Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(22.dp).hClickable(onClick = onClose))
             }
             Text("${nm(a)} ${t["vs"]} ${nm(b)}", color = C.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
@@ -560,7 +560,7 @@ private fun PlayDialog(s: TournamentState, m: TournamentMatch, vm: TournamentVie
                         val shape = RoundedCornerShape(12.dp)
                         Row(
                             Modifier.fillMaxWidth().clip(shape).border(2.dp, parseColor(tm.color), shape)
-                                .clickable { vm.resolveMatch(m.id, tm.id) }.padding(12.dp),
+                                .hClickable { vm.resolveMatch(m.id, tm.id) }.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -571,7 +571,7 @@ private fun PlayDialog(s: TournamentState, m: TournamentMatch, vm: TournamentVie
                         }
                     }
                 }
-                Text(t["chooseMethod"], color = C.muted, fontSize = 13.sp, modifier = Modifier.clickable { vm.setMatchMethod(m.id, null) }.padding(6.dp))
+                Text(t["chooseMethod"], color = C.muted, fontSize = 13.sp, modifier = Modifier.hClickable { vm.setMatchMethod(m.id, null) }.padding(6.dp))
             } else {
                 Text(t.f("reachTarget", s.target), color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 listOf(Triple(a, "a", m.scoreA), Triple(b, "b", m.scoreB)).forEach { (tm, side, score) ->
@@ -585,19 +585,19 @@ private fun PlayDialog(s: TournamentState, m: TournamentMatch, vm: TournamentVie
                             POINT_CHIPS.forEach { p ->
                                 Box(
                                     Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(C.primary.copy(alpha = 0.18f))
-                                        .border(1.dp, C.primary, RoundedCornerShape(10.dp)).clickable { vm.addMatchPoints(m.id, side, p) },
+                                        .border(1.dp, C.primary, RoundedCornerShape(10.dp)).hClickable { vm.addMatchPoints(m.id, side, p) },
                                     contentAlignment = Alignment.Center,
                                 ) { Text("+$p", color = C.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                             }
                             Box(
                                 Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(C.destructive.copy(alpha = 0.15f))
-                                    .border(1.dp, C.destructive, RoundedCornerShape(10.dp)).clickable { vm.addMatchPoints(m.id, side, -5) },
+                                    .border(1.dp, C.destructive, RoundedCornerShape(10.dp)).hClickable { vm.addMatchPoints(m.id, side, -5) },
                                 contentAlignment = Alignment.Center,
                             ) { Text("−5", color = C.destructive, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
-                Text(t["chooseMethod"], color = C.muted, fontSize = 13.sp, modifier = Modifier.clickable { vm.setMatchMethod(m.id, null) }.padding(6.dp))
+                Text(t["chooseMethod"], color = C.muted, fontSize = 13.sp, modifier = Modifier.hClickable { vm.setMatchMethod(m.id, null) }.padding(6.dp))
             }
         }
     }
