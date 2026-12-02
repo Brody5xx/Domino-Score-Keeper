@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 val vm: GameViewModel = viewModel()
+                val tvm: TournamentViewModel = viewModel()
                 val st by vm.state.collectAsState()
                 val base = LocalDensity.current
                 val mult = when (st.textSize) {
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
                     else -> 1f
                 }
                 CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * mult)) {
-                    DominoApp(vm)
+                    DominoApp(vm, tvm)
                 }
             }
         }

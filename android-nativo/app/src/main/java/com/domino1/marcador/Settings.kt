@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,10 @@ private val LANGS = listOf(
     Triple("pt", "🇧🇷", "langPt"),
     Triple("fr", "🇫🇷", "langFr"),
     Triple("it", "🇮🇹", "langIt"),
+)
+
+private val SETTINGS_TITLE = mapOf(
+    "es" to "Ajustes", "en" to "Settings", "pt" to "Ajustes", "fr" to "Paramètres", "it" to "Impostazioni",
 )
 
 private val BG_CHOICES = listOf(
@@ -121,18 +126,18 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit)
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(C.bg).systemBarsPadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxSize().background(C.bg).systemBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(t["playersTitle"], color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text(SETTINGS_TITLE[t.lang] ?: "Ajustes", color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, null, tint = C.muted, modifier = Modifier.size(24.dp))
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Section(t["languageTitle"]) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         LANGS.forEach { (code, flag, key) ->
@@ -197,6 +202,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit)
                         }
                     }
                 }
+                Spacer(Modifier.height(90.dp))
             }
         }
     }

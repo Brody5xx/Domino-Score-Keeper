@@ -111,8 +111,9 @@ private fun lastWinners(s: GameState): Set<String> {
 }
 
 @Composable
-fun DominoApp(vm: GameViewModel) {
+fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     val s by vm.state.collectAsState()
+    val ts by tvm.state.collectAsState()
     val t = remember(s.lang) { strings(s.lang) }
     val totals = remember(s.entries) { computeTotals(s.entries) }
     val glow = remember(s.players, s.entries, s.mesas) { lastWinners(s) }
@@ -167,11 +168,26 @@ fun DominoApp(vm: GameViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val isCustom = s.target != 100 && s.target != 200
-                TargetChip("100", s.target == 100) { vm.setTarget(100) }
-                TargetChip("200", s.target == 200) { vm.setTarget(200) }
-                TargetChip(if (isCustom) s.target.toString() else "...", isCustom) { showCustom = true }
+                if (ts.active) {
+                    Text("🏆", fontSize = 22.sp)
+                    Text(t["tournamentMode"], color = C.primary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                } else {
+                    val isCustom = s.target != 100 && s.target != 200
+                    TargetChip("100", s.target == 100) { vm.setTarget(100) }
+                    TargetChip("200", s.target == 200) { vm.setTarget(200) }
+                    TargetChip(if (isCustom) s.target.toString() else "...", isCustom) { showCustom = true }
+                }
                 Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(t["tournamentShort"], color = if (ts.active) C.primary else C.muted, fontSize = 10.sp)
+                    Box(
+                        Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (ts.active) C.primary.copy(alpha = 0.18f) else C.card)
+                            .border(1.dp, if (ts.active) C.primary else C.border, RoundedCornerShape(12.dp))
+                            .clickable { tvm.setActive(!ts.active) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("🏆", fontSize = 20.sp) }
+                }
                 Box(
                     Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
                         .border(1.dp, C.border, RoundedCornerShape(12.dp))
@@ -180,6 +196,9 @@ fun DominoApp(vm: GameViewModel) {
                 ) { Icon(Icons.Filled.Settings, null, tint = C.fg, modifier = Modifier.size(22.dp)) }
             }
 
+            if (ts.active) {
+                TournamentScreen(tvm, t, Modifier.weight(1f).fillMaxWidth())
+            } else {
             if (s.mesas > 0) {
                 SearchField(search, t) { text ->
                     search = text
@@ -291,6 +310,7 @@ fun DominoApp(vm: GameViewModel) {
                         color = C.destructive, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     )
                 }
+            }
             }
         }
 
