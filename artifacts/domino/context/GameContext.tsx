@@ -57,6 +57,7 @@ interface GameContextValue extends GameState {
   setPlayerCount: (count: number) => void;
   setMesas: (count: number) => void;
   restart: () => void;
+  restartMesa: (mesaIndex: number) => void;
   deletePreviousGame: (gameId: string) => void;
   clearPreviousGames: () => void;
   setBgTheme: (theme: string) => void;
@@ -353,6 +354,30 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const restartMesa = useCallback((mesaIndex: number) => {
+    setState((prev) => {
+      const mesaPlayers = [prev.players[mesaIndex * 2], prev.players[mesaIndex * 2 + 1]].filter(Boolean);
+      const ids = new Set(mesaPlayers.map((p) => p.id));
+      const mesaEntries = prev.entries.filter((e) => ids.has(e.playerId));
+      if (mesaEntries.length === 0) return prev;
+      const savedGame: PreviousGame = {
+        id: Date.now().toString(),
+        date: Date.now(),
+        players: mesaPlayers,
+        entries: mesaEntries,
+        target: prev.target,
+        mesas: 1,
+      };
+      const next: GameState = {
+        ...prev,
+        entries: prev.entries.filter((e) => !ids.has(e.playerId)),
+        previousGames: [savedGame, ...prev.previousGames].slice(0, 10),
+      };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
   const restart = useCallback(() => {
     setState((prev) => {
       // Only archive if there are actual entries to save
@@ -418,6 +443,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         setPlayerCount,
         setMesas,
         restart,
+        restartMesa,
         deletePreviousGame,
         clearPreviousGames,
         setBgTheme,

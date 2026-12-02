@@ -10,8 +10,10 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Linking,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   View,
 } from "react-native";
@@ -243,6 +245,7 @@ export default function MainScreen() {
     setMesas,
     mesas,
     restart,
+    restartMesa,
     deletePreviousGame,
     clearPreviousGames,
     bgTheme,
@@ -271,6 +274,7 @@ export default function MainScreen() {
   const [renameModal, setRenameModal] = useState<{ playerId: string; value: string; color: string } | null>(null);
   const [favoriteColors, setFavoriteColors] = useState<string[]>([]);
   const [restartModal, setRestartModal] = useState(false);
+  const [restartMesaIdx, setRestartMesaIdx] = useState<number | null>(null);
   const [historyModal, setHistoryModal] = useState(false);
   const [expandedGame, setExpandedGame] = useState<string | null>(null);
   const [revealedPreviousEntry, setRevealedPreviousEntry] = useState<string | null>(null);
@@ -942,7 +946,16 @@ export default function MainScreen() {
                   {highlightedMesa === i ? (
                     <Animated.View pointerEvents="none" style={[styles.mesaGlow, { opacity: highlightAnim }]} />
                   ) : null}
-                  <Text style={styles.mesaLabel}>{t.mesaLabel(i + 1)}</Text>
+                  <View style={styles.mesaHeader}>
+                    <Text style={styles.mesaLabel}>{t.mesaLabel(i + 1)}</Text>
+                    <Pressable
+                      style={styles.mesaResetBtn}
+                      hitSlop={10}
+                      onPress={() => setRestartMesaIdx(i)}
+                    >
+                      <Feather name="rotate-ccw" size={13} color={colors.destructive} />
+                    </Pressable>
+                  </View>
                   <View style={styles.mesaRow}>
                     {a && renderPlayerCard(a)}
                     {b && renderPlayerCard(b)}
@@ -1022,7 +1035,7 @@ export default function MainScreen() {
             onPress={() => setRestartModal(true)}
           >
             <Feather name="rotate-ccw" size={15} color={colors.destructive} />
-            <Text style={styles.restartText}>{t.restart}</Text>
+            <Text style={styles.restartText}>{mesas > 0 ? t.restartAll : t.restart}</Text>
           </Pressable>
         </View>
         <Pressable
@@ -1036,6 +1049,28 @@ export default function MainScreen() {
           <Feather name="help-circle" size={16} color={colors.mutedForeground} />
           <Text style={[styles.showTutorialText, { color: colors.mutedForeground }]}>{t.tutorialShowAgain}</Text>
         </Pressable>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Pressable
+            style={[styles.showTutorialBtn, { borderColor: colors.border, flex: 1 }]}
+            onPress={() => {
+              Share.share({ message: `${t.shareMsg}\nhttps://play.google.com/store/apps/details?id=com.domino1.marcador` }).catch(() => {});
+            }}
+          >
+            <Feather name="share-2" size={16} color={colors.mutedForeground} />
+            <Text style={[styles.showTutorialText, { color: colors.mutedForeground }]}>{t.shareApp}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.showTutorialBtn, { borderColor: colors.border, flex: 1 }]}
+            onPress={() => {
+              Linking.openURL("market://details?id=com.domino1.marcador").catch(() =>
+                Linking.openURL("https://play.google.com/store/apps/details?id=com.domino1.marcador").catch(() => {}),
+              );
+            }}
+          >
+            <Feather name="star" size={16} color={colors.mutedForeground} />
+            <Text style={[styles.showTutorialText, { color: colors.mutedForeground }]}>{t.rateApp}</Text>
+          </Pressable>
+        </View>
       </View>
       </>
       )}
@@ -1296,6 +1331,31 @@ export default function MainScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Restart one table confirm */}
+      <Modal visible={restartMesaIdx !== null} transparent animationType="fade" onRequestClose={() => setRestartMesaIdx(null)}>
+        <View style={styles.overlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{t.restartMesaTitle((restartMesaIdx ?? 0) + 1)}</Text>
+            <Text style={styles.modalSubtitle}>{t.restartMesaMsg}</Text>
+            <View style={styles.modalBtns}>
+              <Pressable style={styles.modalCancel} onPress={() => setRestartMesaIdx(null)}>
+                <Text style={styles.modalCancelText}>{t.cancel}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalConfirm, { backgroundColor: colors.destructive }]}
+                onPress={() => {
+                  if (restartMesaIdx !== null) restartMesa(restartMesaIdx);
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                  setRestartMesaIdx(null);
+                }}
+              >
+                <Text style={styles.modalConfirmText}>{t.restartConfirm}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
       </Modal>
 
       {/* Restart confirm */}
@@ -2016,6 +2076,20 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
       color: colors.mutedForeground,
       textTransform: "uppercase",
       letterSpacing: 1,
+    },
+    mesaHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    mesaResetBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.destructive,
     },
     mesaRow: {
       flexDirection: "row",
