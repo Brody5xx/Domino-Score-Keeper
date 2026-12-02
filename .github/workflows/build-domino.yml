@@ -132,7 +132,7 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Construir APK y AAB
+      - name: Construir APK (y AAB solo si se lanza a mano)
         working-directory: artifacts/domino/android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_PASSWORD || secrets.KEYSTOREPASSWORD }}
@@ -140,13 +140,19 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         run: |
           for v in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do export "$v=$(printf '%s' "${!v}" | tr -d '[:space:]')"; done
-          ./gradlew --no-daemon bundleRelease assembleRelease
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            ./gradlew --no-daemon bundleRelease assembleRelease
+          else
+            ./gradlew --no-daemon assembleRelease
+          fi
 
       - name: Reunir los archivos
         run: |
           mkdir -p salida
           cp artifacts/domino/android/app/build/outputs/apk/release/app-release.apk salida/domino.apk
-          cp artifacts/domino/android/app/build/outputs/bundle/release/app-release.aab salida/domino.aab
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            cp artifacts/domino/android/app/build/outputs/bundle/release/app-release.aab salida/domino.aab
+          fi
           ls -l salida
 
       - name: Mover la etiqueta latest a este cambio
@@ -156,7 +162,7 @@ jobs:
           git tag -f latest
           git push -f origin latest
 
-      - name: Publicar en el enlace fijo (Releases > latest)
+      - name: Publicar el APK en el enlace fijo (Releases > latest)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -166,11 +172,19 @@ jobs:
             versionCode: ${{ env.VERSION_CODE }}
             Cambio: ${{ github.sha }}
             - domino.apk: para instalar en el celular.
-            - domino.aab: para subir a Google Play Console.
-          files: |
-            salida/domino.apk
-            salida/domino.aab
+            El AAB para Google Play sale en el enlace "play" cuando se lanza a mano.
+          files: salida/domino.apk
           make_latest: true
-# reintento con secretos nuevos
-# reintento 2
-# disparo 1796237812
+
+      - name: Publicar el AAB para Google Play (solo al lanzar a mano)
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: play
+          name: DOMINO #1 - AAB para Google Play
+          body: |
+            versionCode: ${{ env.VERSION_CODE }}
+            Cambio: ${{ github.sha }}
+            Sube domino.aab en Play Console > Produccion > Crear una version nueva.
+          files: salida/domino.aab
+          make_latest: false

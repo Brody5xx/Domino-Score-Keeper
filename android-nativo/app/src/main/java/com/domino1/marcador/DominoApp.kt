@@ -1,0 +1,860 @@
+package com.domino1.marcador
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private fun lastWinners(s: GameState): Set<String> {
+    val groups: List<List<Player>> = when {
+        s.mesas > 0 -> (0 until s.mesas).map {
+            listOfNotNull(s.players.getOrNull(it * 2), s.players.getOrNull(it * 2 + 1))
+        }
+        s.players.size == 2 -> listOf(s.players)
+        else -> emptyList()
+    }
+    val out = HashSet<String>()
+    for (g in groups) {
+        val ids = g.map { it.id }.toSet()
+        val e = s.entries.lastOrNull { !it.deleted && !it.tie && it.playerId in ids }
+        if (e != null) out.add(e.playerId)
+    }
+    return out
+}
+
+@Composable
+fun DominoApp(vm: GameViewModel) {
+    val s by vm.state.collectAsState()
+    val t = strings(s.lang)
+    val totals = remember(s.entries) { computeTotals(s.entries) }
+    val glow = remember(s.players, s.entries, s.mesas) { lastWinners(s) }
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
+    var addFor by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<ScoreEntry?>(null) }
+    var renameFor by remember { mutableStateOf<String?>(null) }
+    var restartMesaIdx by remember { mutableStateOf<Int?>(null) }
+    var showRestart by remember { mutableStateOf(false) }
+    var showCustom by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+
+    fun partnerOf(id: String): Player? {
+        val i = s.players.indexOfFirst { it.id == id }
+        if (i < 0) return null
+        return s.players.getOrNull(if (i % 2 == 0) i + 1 else i - 1)
+    }
+
+    @Composable
+    fun card(p: Player, modifier: Modifier) {
+        val list = s.entries.withIndex().filter { it.value.playerId == p.id }
+        PlayerCard(
+            player = p,
+            name = translatePlayerName(p.name, t),
+            total = totals[p.id] ?: 0,
+            target = s.target,
+            entries = list.map { it.index to it.value }.let { l -> l.mapIndexed { n, pair -> (n + 1) to pair.second } },
+            glow = p.id in glow,
+            t = t,
+            modifier = modifier,
+            onRename = { renameFor = p.id },
+            onAdd = { addFor = p.id },
+            onEdit = { editing = it },
+            onDelete = {
+                vm.deleteEntry(it.id)
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            },
+        )
+    }
+
+    Box(Modifier.fillMaxSize().background(C.bg)) {
+        DominoBackground()
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            // ── Barra de arriba: metas ──
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val isCustom = s.target != 100 && s.target != 200
+                TargetChip("100", s.target == 100) { vm.setTarget(100) }
+                TargetChip("200", s.target == 200) { vm.setTarget(200) }
+                TargetChip(if (isCustom) s.target.toString() else "...", isCustom) { showCustom = true }
+            }
+
+            if (s.mesas > 0) {
+                SearchField(search, t) { text ->
+                    search = text
+                    val n = text.trim().toIntOrNull()
+                    if (n != null && n in 1..s.mesas) {
+                        scope.launch { listState.animateScrollToItem(n - 1) }
+                    }
+                }
+                val n = search.trim().toIntOrNull()
+                if (search.isNotBlank() && (n == null || n !in 1..s.mesas)) {
+                    Text(
+                        t.searchNotFound, color = C.muted, fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (s.mesas > 0) {
+                    items(s.mesas) { i ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    t.mesaLabel(i + 1).uppercase(), color = C.muted,
+                                    fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                                )
+                                Box(
+                                    Modifier.size(30.dp).clip(CircleShape)
+                                        .border(1.dp, C.destructive, CircleShape)
+                                        .clickable { restartMesaIdx = i },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Filled.Refresh, null, tint = C.destructive, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                            PairRow(s.players.getOrNull(i * 2), s.players.getOrNull(i * 2 + 1)) { p, m -> card(p, m) }
+                        }
+                    }
+                } else {
+                    items(s.players.chunked(2)) { pair ->
+                        PairRow(pair.getOrNull(0), pair.getOrNull(1)) { p, m -> card(p, m) }
+                    }
+                }
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().dashedBorder().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Box(
+                            Modifier.size(48.dp).clickable { vm.setMesas(s.mesas - 1) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("−", color = C.destructive, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${s.mesas}", color = C.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp))
+                            Text(t.mesaTitle, color = C.muted, fontSize = 16.sp)
+                        }
+                        Box(
+                            Modifier.size(48.dp).clickable { vm.setMesas(s.mesas + 1) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("+", color = C.primary, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+
+            // ── Botones de abajo ──
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.height(48.dp).clip(RoundedCornerShape(12.dp))
+                        .background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp))
+                        .clickable { showHistory = true }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(t.previous, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    if (s.previousGames.isNotEmpty()) {
+                        Box(
+                            Modifier.size(22.dp).clip(CircleShape).background(C.primary),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("${s.previousGames.size}", color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Row(
+                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
+                        .border(1.5.dp, C.destructive, RoundedCornerShape(12.dp))
+                        .background(C.card)
+                        .clickable { showRestart = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Filled.Refresh, null, tint = C.destructive, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (s.mesas > 0) t.restartAll else t.restart,
+                        color = C.destructive, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // ───────── Ventanas ─────────
+        val addPlayer = s.players.firstOrNull { it.id == addFor }
+        if (addPlayer != null) {
+            AddDialog(
+                color = parseColor(addPlayer.color),
+                name = translatePlayerName(addPlayer.name, t),
+                hasPartner = partnerOf(addPlayer.id) != null,
+                t = t,
+                onDismiss = { addFor = null },
+                onAdd = { pts, extra, both ->
+                    val isTie = pts == 0
+                    val useExtra = if (isTie) false else extra
+                    vm.addEntry(addPlayer.id, pts, useExtra, isTie)
+                    if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, pts, useExtra, isTie) }
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    addFor = null
+                },
+                onTie = { both ->
+                    vm.addEntry(addPlayer.id, 0, false, true)
+                    if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, 0, false, true) }
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    addFor = null
+                },
+            )
+        }
+
+        editing?.let { e ->
+            NumberDialog(
+                title = t.editPoints, initial = e.points.toString(), confirmText = t.save, t = t,
+                onDismiss = { editing = null },
+                onConfirm = { v ->
+                    vm.editEntry(e.id, v)
+                    editing = null
+                },
+            )
+        }
+
+        if (showCustom) {
+            NumberDialog(
+                title = t.customTargetTitle, initial = "", confirmText = t.save, t = t,
+                onDismiss = { showCustom = false },
+                onConfirm = { v ->
+                    if (v > 0) vm.setTarget(v)
+                    showCustom = false
+                },
+            )
+        }
+
+        val renamePlayer = s.players.firstOrNull { it.id == renameFor }
+        if (renamePlayer != null) {
+            RenameDialog(
+                initialName = translatePlayerName(renamePlayer.name, t),
+                initialColor = renamePlayer.color,
+                t = t,
+                onDismiss = { renameFor = null },
+                onSave = { name, color ->
+                    vm.setPlayerName(renamePlayer.id, name)
+                    vm.setPlayerColor(renamePlayer.id, color)
+                    renameFor = null
+                },
+            )
+        }
+
+        restartMesaIdx?.let { idx ->
+            ConfirmDialog(
+                title = t.restartMesaTitle(idx + 1), message = t.restartMesaMsg,
+                confirmText = t.restartConfirm, t = t,
+                onDismiss = { restartMesaIdx = null },
+                onConfirm = {
+                    vm.restartMesa(idx)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    restartMesaIdx = null
+                },
+            )
+        }
+
+        if (showRestart) {
+            ConfirmDialog(
+                title = t.restartTitle, message = t.restartMsg, confirmText = t.restartConfirm, t = t,
+                onDismiss = { showRestart = false },
+                onConfirm = {
+                    vm.restartAll()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showRestart = false
+                },
+            )
+        }
+
+        if (showHistory) {
+            HistoryDialog(s, t, vm) { showHistory = false }
+        }
+    }
+}
+
+@Composable
+private fun PairRow(a: Player?, b: Player?, card: @Composable (Player, Modifier) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (a != null) card(a, Modifier.weight(1f).fillMaxHeight()) else Spacer(Modifier.weight(1f))
+        if (b != null) card(b, Modifier.weight(1f).fillMaxHeight()) else Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TargetChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    val color = if (selected) C.primary else Color(0xFF9A9AAA)
+    Box(
+        Modifier.height(48.dp)
+            .clip(shape)
+            .background(if (selected) C.primary.copy(alpha = 0.18f) else Color.Transparent)
+            .border(2.dp, color, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) C.primary else C.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SearchField(value: String, t: Str, onChange: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Search, null, tint = C.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = TextStyle(color = C.fg, fontSize = 16.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(C.primary),
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                if (value.isEmpty()) Text(t.searchPlaceholder, color = C.muted, fontSize = 16.sp)
+                inner()
+            },
+        )
+    }
+}
+
+private fun Modifier.dashedBorder(): Modifier = this.drawBehind {
+    val sw = 1.5.dp.toPx()
+    drawRoundRect(
+        color = Color(0xFF4A4A5A),
+        topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+        size = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw),
+        cornerRadius = CornerRadius(12.dp.toPx()),
+        style = Stroke(width = sw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+    )
+}
+
+@Composable
+private fun PulseDot(color: Color) {
+    val tr = rememberInfiniteTransition(label = "pulso")
+    val p by tr.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "p",
+    )
+    Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(10.dp)
+                .graphicsLayer {
+                    val sc = 1f + 1.4f * p
+                    scaleX = sc
+                    scaleY = sc
+                    alpha = 0.55f * (1f - p)
+                }
+                .background(color, CircleShape),
+        )
+        Box(Modifier.size(9.dp).background(color, CircleShape))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlayerCard(
+    player: Player,
+    name: String,
+    total: Int,
+    target: Int,
+    entries: List<Pair<Int, ScoreEntry>>,
+    glow: Boolean,
+    t: Str,
+    modifier: Modifier,
+    onRename: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (ScoreEntry) -> Unit,
+    onDelete: (ScoreEntry) -> Unit,
+) {
+    val color = parseColor(player.color)
+    val won = total >= target
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier.clip(shape).border(2.dp, color, shape).background(Color(0x99000000)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(color.copy(alpha = 0.15f)).clickable(onClick = onRename)
+                .padding(horizontal = 8.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        ) {
+            if (glow) PulseDot(color)
+            Text(
+                name, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(Icons.Filled.Edit, null, tint = color, modifier = Modifier.size(12.dp).alpha(0.6f))
+            if (won) {
+                Box(Modifier.clip(RoundedCornerShape(6.dp)).background(color).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    Text(t.won, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+        Text(
+            "$total", color = if (won) color else C.fg, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            if (won) t.victory else t.remaining(maxOf(0, target - total)),
+            color = C.muted, fontSize = 15.sp,
+        )
+        Box(
+            Modifier.padding(top = 10.dp, bottom = 14.dp).size(52.dp).clip(CircleShape)
+                .border(2.dp, color, CircleShape).clickable(onClick = onAdd),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Add, null, tint = color, modifier = Modifier.size(26.dp)) }
+
+        if (entries.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
+                entries.reversed().forEach { (num, e) ->
+                    EntryRow(num, e, color, t, { onEdit(e) }, { onDelete(e) })
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EntryRow(
+    num: Int,
+    e: ScoreEntry,
+    color: Color,
+    t: Str,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = C.muted.copy(alpha = 0.2f))
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text("$num", color = C.muted, fontSize = 11.sp)
+                if (e.extra) Badge(t.extraLabel, C.primary)
+                if (e.tie || e.points == 0) Badge(t.tieLabel, Color(0xFFF59E0B))
+                if (e.edited) {
+                    Box(Modifier.clickable { open = !open }) { Badge(t.edited, C.muted) }
+                }
+                Text(
+                    "+${e.points}", color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
+                    modifier = Modifier.alpha(if (e.deleted) 0.5f else 1f),
+                )
+                if (e.recovered && !e.deleted) Badge(t.recovered, C.primary)
+            }
+            Box(Modifier.size(30.dp).clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Edit, null, tint = C.muted, modifier = Modifier.size(15.dp))
+            }
+            Box(Modifier.size(30.dp).clickable(onClick = onDelete), contentAlignment = Alignment.Center) {
+                Icon(
+                    if (e.deleted) Icons.Filled.Refresh else Icons.Filled.Delete, null,
+                    tint = if (e.deleted) C.muted else C.destructive, modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+        if (open && e.history.isNotEmpty()) {
+            Text(
+                e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
+                color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Badge(text: String, color: Color) {
+    Box(
+        Modifier.clip(RoundedCornerShape(5.dp)).background(color.copy(alpha = 0.18f))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    ) { Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+// ─────────────────── Ventanas ───────────────────
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = C.fg, unfocusedTextColor = C.fg,
+    focusedBorderColor = C.primary, unfocusedBorderColor = C.border,
+    cursorColor = C.primary,
+    focusedContainerColor = C.input, unfocusedContainerColor = C.input,
+)
+
+@Composable
+private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked, onCheckedChange = null,
+            colors = CheckboxDefaults.colors(checkedColor = C.primary, uncheckedColor = C.muted),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = C.fg, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun AddDialog(
+    color: Color,
+    name: String,
+    hasPartner: Boolean,
+    t: Str,
+    onDismiss: () -> Unit,
+    onAdd: (Int, Boolean, Boolean) -> Unit,
+    onTie: (Boolean) -> Unit,
+) {
+    var text by remember { mutableStateOf("") }
+    var extra by remember { mutableStateOf(false) }
+    var both by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() {
+        val v = text.toIntOrNull()
+        if (v != null && v >= 0) onAdd(v, extra, both) else onDismiss()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.card,
+        title = {
+            Row {
+                Text(t.pointsFor + " ", color = C.fg, fontWeight = FontWeight.Bold)
+                Text(name, color = color, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) text = it },
+                    singleLine = true,
+                    placeholder = { Text("0", color = C.muted, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                    textStyle = TextStyle(color = C.fg, fontSize = 28.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                Spacer(Modifier.height(10.dp))
+                if (hasPartner) CheckRow(t.forBoth, both) { both = it }
+                CheckRow(t.extraToggle, extra) { extra = it }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = { onTie(both) },
+                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, C.border),
+                ) { Text(t.tie, color = C.fg) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { submit() }, colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.Black)) {
+                Text(t.add, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
+    )
+}
+
+@Composable
+private fun NumberDialog(
+    title: String,
+    initial: String,
+    confirmText: String,
+    t: Str,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() {
+        val v = text.toIntOrNull()
+        if (v != null && v >= 0) onConfirm(v) else onDismiss()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.card,
+        title = { Text(title, color = C.fg, fontWeight = FontWeight.Bold) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) text = it },
+                singleLine = true,
+                textStyle = TextStyle(color = C.fg, fontSize = 28.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                colors = fieldColors(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        confirmButton = {
+            Button(onClick = { submit() }, colors = ButtonDefaults.buttonColors(containerColor = C.primary, contentColor = Color.Black)) {
+                Text(confirmText, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RenameDialog(
+    initialName: String,
+    initialColor: String,
+    t: Str,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var color by remember { mutableStateOf(initialColor) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.card,
+        title = { Text(t.renameTitle, color = C.fg, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= 24) name = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = parseColor(color), fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSave(name, color) }),
+                    colors = fieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(t.pickColor, color = C.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PLAYER_COLORS.forEach { hex ->
+                        val sel = hex.equals(color, ignoreCase = true)
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(parseColor(hex))
+                                .border(if (sel) 3.dp else 0.dp, Color.White, CircleShape)
+                                .clickable { color = hex },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(name, color) }, colors = ButtonDefaults.buttonColors(containerColor = parseColor(color), contentColor = Color.Black)) {
+                Text(t.save, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String,
+    t: Str,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.card,
+        title = { Text(title, color = C.fg, fontWeight = FontWeight.Bold) },
+        text = { Text(message, color = C.muted, fontSize = 15.sp) },
+        confirmButton = {
+            Button(onClick = onConfirm, colors = ButtonDefaults.buttonColors(containerColor = C.destructive, contentColor = Color.White)) {
+                Text(confirmText, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
+    )
+}
+
+@Composable
+private fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) {
+    var deleteId by remember { mutableStateOf<String?>(null) }
+    var clearAll by remember { mutableStateOf(false) }
+    val fmt = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = C.card,
+        title = { Text(t.previousGamesTitle, color = C.fg, fontWeight = FontWeight.Bold) },
+        text = {
+            if (s.previousGames.isEmpty()) {
+                Text(t.previousGamesEmpty, color = C.muted)
+            } else {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    s.previousGames.forEach { g ->
+                        val totals = computeTotals(g.entries)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.surface)
+                                .border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(12.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${t.gameTarget}: ${g.target}", color = C.muted, fontSize = 12.sp)
+                                }
+                                Box(Modifier.size(34.dp).clickable { deleteId = g.id }, contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Delete, null, tint = C.destructive, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            g.players.forEach { p ->
+                                val total = totals[p.id] ?: 0
+                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                    Text(translatePlayerName(p.name, t), color = parseColor(p.color), fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("$total", color = if (total >= g.target) C.primary else C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(t.close, color = C.primary) } },
+        dismissButton = {
+            if (s.previousGames.isNotEmpty()) {
+                TextButton(onClick = { clearAll = true }) { Text(t.clearHistory, color = C.destructive) }
+            }
+        },
+    )
+    deleteId?.let { id ->
+        ConfirmDialog(t.deleteGame, t.confirmDeleteGame, t.deleteConfirm, t, { deleteId = null }) {
+            vm.deletePreviousGame(id)
+            deleteId = null
+        }
+    }
+    if (clearAll) {
+        ConfirmDialog(t.clearHistoryTitle, t.clearHistoryMsg, t.clearHistoryConfirm, t, { clearAll = false }) {
+            vm.clearPreviousGames()
+            clearAll = false
+        }
+    }
+}

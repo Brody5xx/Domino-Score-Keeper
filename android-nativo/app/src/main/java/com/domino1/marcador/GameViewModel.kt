@@ -1,0 +1,155 @@
+package com.domino1.marcador
+
+import android.app.Application
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.lifecycle.AndroidViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
+import java.util.Locale
+import java.util.UUID
+
+private class Store(private val ctx: Context) {
+    private val prefs = ctx.getSharedPreferences("domino", Context.MODE_PRIVATE)
+    private val defaultLang: String =
+        if (Locale.getDefault().language == "en") "en" else "es"
+
+    fun load(): GameState {
+        val saved = prefs.getString("state", null)
+        if (saved != null) {
+            try {
+                return parseState(JSONObject(saved), defaultLang)
+            } catch (_: Exception) {
+            }
+        }
+        val migrated = migrateFromOldApp()
+        if (migrated != null) {
+            save(migrated)
+            return migrated
+        }
+        return GameState.default(defaultLang)
+    }
+
+    fun save(s: GameState) {
+        prefs.edit().putString("state", s.toJson().toString()).apply()
+    }
+
+    // Si antes estaba instalada la app hecha con Expo, trae las partidas guardadas.
+    private fun migrateFromOldApp(): GameState? {
+        return try {
+            val f = ctx.getDatabasePath("RKStorage")
+            if (!f.exists()) return null
+            val db = SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY)
+            try {
+                db.rawQuery(
+                    "SELECT value FROM catalystLocalStorage WHERE key = ?",
+                    arrayOf("domino_game_v3"),
+                ).use { c ->
+                    if (c.moveToFirst()) parseState(JSONObject(c.getString(0)), defaultLang) else null
+                }
+            } finally {
+                db.close()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+class GameViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = Store(app)
+    private val _state = MutableStateFlow(store.load())
+    val state: StateFlow<GameState> = _state
+
+    private fun update(f: (GameState) -> GameState) {
+        val next = f(_state.value)
+        if (next !== _state.value) {
+            _state.value = next
+            store.save(next)
+        }
+    }
+
+    private fun newId() = System.currentTimeMillis().toString() + UUID.randomUUID().toString().take(6)
+
+    fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean) = update { s ->
+        s.copy(entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie))
+    }
+
+    fun editEntry(entryId: String, points: Int) = update { s ->
+        s.copy(entries = s.entries.map { e ->
+            if (e.id == entryId) e.copy(
+                points = points, tie = points == 0, edited = true, history = e.history + e.points,
+            ) else e
+        })
+    }
+
+    fun deleteEntry(entryId: String) = update { s ->
+        s.copy(entries = s.entries.map { e ->
+            if (e.id == entryId) e.copy(deleted = !e.deleted, recovered = e.deleted) else e
+        })
+    }
+
+    fun setTarget(target: Int) = update { s -> if (target > 0) s.copy(target = target) else s }
+
+    fun setPlayerName(playerId: String, name: String) = update { s ->
+        val n = name.trim()
+        if (n.isEmpty()) s else s.copy(players = s.players.map { if (it.id == playerId) it.copy(name = n) else it })
+    }
+
+    fun setPlayerColor(playerId: String, color: String) = update { s ->
+        s.copy(players = s.players.map { if (it.id == playerId) it.copy(color = color) else it })
+    }
+
+    fun setMesas(count: Int) = update { s ->
+        val mesas = count.coerceIn(0, 20)
+        if (mesas == s.mesas) return@update s
+        if (mesas == 0) {
+            val players = s.players.take(2)
+            val kept = players.map { it.id }.toSet()
+            return@update s.copy(players = players, entries = s.entries.filter { it.playerId in kept }, mesas = 0)
+        }
+        val wanted = mesas * 2
+        var players = s.players
+        if (wanted > players.size) {
+            val extra = (players.size until wanted).map { i ->
+                Player(
+                    "p" + System.currentTimeMillis() + "_" + i,
+                    "Jugador ${i + 1}",
+                    PLAYER_COLORS[i % PLAYER_COLORS.size],
+                )
+            }
+            players = players + extra
+        } else if (wanted < players.size) {
+            players = players.take(wanted)
+        }
+        val kept = players.map { it.id }.toSet()
+        s.copy(players = players, entries = s.entries.filter { it.playerId in kept }, mesas = mesas)
+    }
+
+    fun restartMesa(index: Int) = update { s ->
+        val mesaPlayers = listOfNotNull(s.players.getOrNull(index * 2), s.players.getOrNull(index * 2 + 1))
+        val ids = mesaPlayers.map { it.id }.toSet()
+        val mesaEntries = s.entries.filter { it.playerId in ids }
+        if (mesaEntries.isEmpty()) return@update s
+        val saved = PreviousGame(newId(), System.currentTimeMillis(), mesaPlayers, mesaEntries, s.target, 1)
+        s.copy(
+            entries = s.entries.filter { it.playerId !in ids },
+            previousGames = (listOf(saved) + s.previousGames).take(10),
+        )
+    }
+
+    fun restartAll() = update { s ->
+        if (s.entries.isEmpty()) return@update s
+        val saved = PreviousGame(newId(), System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas)
+        s.copy(entries = emptyList(), previousGames = (listOf(saved) + s.previousGames).take(10))
+    }
+
+    fun deletePreviousGame(id: String) = update { s ->
+        s.copy(previousGames = s.previousGames.filter { it.id != id })
+    }
+
+    fun clearPreviousGames() = update { s -> s.copy(previousGames = emptyList()) }
+
+    fun setLang(lang: String) = update { s -> s.copy(lang = lang) }
+}
