@@ -54,7 +54,7 @@ private const val PACKAGE = "com.domino1.marcador"
 private val LANGS = listOf(
     Triple("es", "🇪🇸", "langEs"),
     Triple("en", "🇺🇸", "langEn"),
-    Triple("pt", "🇧\uDDF7".let { "🇧🇷" }, "langPt"),
+    Triple("pt", "🇧🇷", "langPt"),
     Triple("fr", "🇫🇷", "langFr"),
     Triple("it", "🇮🇹", "langIt"),
 )
