@@ -90,6 +90,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -126,6 +127,13 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     val glow = remember(s.players, s.entries, s.mesas) { lastWinners(s) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val undoSnap by vm.undoAvailable.collectAsState()
+    LaunchedEffect(undoSnap) {
+        if (undoSnap != null) {
+            kotlinx.coroutines.delay(7000)
+            vm.clearUndo()
+        }
+    }
     val listState = rememberLazyListState()
     var glowMesa by remember { mutableStateOf(-1) }
     var glowTick by remember { mutableStateOf(0) }
@@ -182,6 +190,23 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
         DominoBackground(s.bgTheme, s.customBgUri)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = undoSnap != null && tutStep == null,
+            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 16.dp).zIndex(5f),
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(C.card).border(1.dp, C.primary, RoundedCornerShape(14.dp))
+                    .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Refresh, null, tint = C.muted, modifier = Modifier.size(18.dp))
+                TextButton(onClick = { vm.undoReset(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
+                    Text(t["undo"].uppercase(), color = C.primary, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             // ── Barra de arriba: metas ──
             Row(

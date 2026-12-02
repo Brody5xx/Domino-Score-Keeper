@@ -70,6 +70,17 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _undo = MutableStateFlow<GameState?>(null)
+    val undoAvailable: StateFlow<GameState?> = _undo
+
+    fun undoReset() {
+        val snap = _undo.value ?: return
+        update { cur -> cur.copy(entries = snap.entries, previousGames = snap.previousGames) }
+        _undo.value = null
+    }
+
+    fun clearUndo() { _undo.value = null }
+
     private fun newId() = System.currentTimeMillis().toString() + UUID.randomUUID().toString().take(6)
 
     fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean) = update { s ->
@@ -127,7 +138,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(players = players, entries = s.entries.filter { it.playerId in kept }, mesas = mesas)
     }
 
-    fun restartMesa(index: Int) = update { s ->
+    fun restartMesa(index: Int) { _undo.value = _state.value; doRestartMesa(index) }
+
+    private fun doRestartMesa(index: Int) = update { s ->
         val mesaPlayers = listOfNotNull(s.players.getOrNull(index * 2), s.players.getOrNull(index * 2 + 1))
         val ids = mesaPlayers.map { it.id }.toSet()
         val mesaEntries = s.entries.filter { it.playerId in ids }
@@ -139,7 +152,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun restartAll() = update { s ->
+    fun restartAll() { _undo.value = _state.value; doRestartAll() }
+
+    private fun doRestartAll() = update { s ->
         if (s.entries.isEmpty()) return@update s
         val saved = PreviousGame(newId(), System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas)
         s.copy(entries = emptyList(), previousGames = (listOf(saved) + s.previousGames).take(10))
