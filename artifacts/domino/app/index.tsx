@@ -296,6 +296,17 @@ export default function MainScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const mesaPositions = useRef<Record<number, number>>({});
   const highlightAnim = useRef(new Animated.Value(0)).current;
+  const lastWinPulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(lastWinPulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(lastWinPulse, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [lastWinPulse]);
 
   // Tutorial spotlight refs — main screen
   const targetChip200Ref = useRef<View>(null);
@@ -754,6 +765,26 @@ export default function MainScreen() {
 
   // ── render ─────────────────────────────────────────────────────────────────
 
+  // Quien gano la ultima mano en cada mesa (o entre los 2 equipos si no hay mesas)
+  const glowIds = new Set<string>();
+  {
+    const groups: (typeof players)[] = [];
+    if (mesas > 0) {
+      for (let i = 0; i < mesas; i++) groups.push([players[i * 2], players[i * 2 + 1]]);
+    } else if (players.length === 2) {
+      groups.push([players[0], players[1]]);
+    }
+    for (const g of groups) {
+      const ids = new Set(g.filter(Boolean).map((pl) => pl.id));
+      for (let k = entries.length - 1; k >= 0; k--) {
+        const e = entries[k];
+        if (e.deleted || e.tie || !ids.has(e.playerId)) continue;
+        glowIds.add(e.playerId);
+        break;
+      }
+    }
+  }
+
   function renderPlayerCard(
     player: (typeof players)[number],
     fullWidth = false,
@@ -770,8 +801,28 @@ export default function MainScreen() {
           styles.playerCard,
           { borderColor: player.color },
           fullWidth && { width: "100%" },
+          glowIds.has(player.id) && {
+            borderWidth: 3,
+            shadowColor: player.color,
+            shadowOpacity: 0.9,
+            shadowRadius: 14,
+            shadowOffset: { width: 0, height: 0 },
+            elevation: 10,
+          },
         ]}
       >
+        {glowIds.has(player.id) && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFillObject,
+              {
+                backgroundColor: player.color,
+                opacity: lastWinPulse.interpolate({ inputRange: [0, 1], outputRange: [0.06, 0.24] }),
+              },
+            ]}
+          />
+        )}
         <Pressable
           style={[styles.playerHeader, { backgroundColor: player.color + "26" }]}
           onPress={() => setRenameModal({ playerId: player.id, value: translatePlayerName(player.name, lang), color: player.color })}
