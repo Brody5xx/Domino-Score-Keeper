@@ -126,6 +126,20 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    var glowMesa by remember { mutableStateOf(-1) }
+    var glowTick by remember { mutableStateOf(0) }
+    val glowAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(glowTick) {
+        if (glowTick > 0) {
+            glowAlpha.snapTo(0f)
+            glowAlpha.animateTo(1f, tween(320))
+            glowAlpha.animateTo(0.35f, tween(520))
+            glowAlpha.animateTo(1f, tween(520))
+            kotlinx.coroutines.delay(600)
+            glowAlpha.animateTo(0f, tween(700))
+            glowMesa = -1
+        }
+    }
 
     var addFor by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<ScoreEntry?>(null) }
@@ -210,6 +224,9 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     search = text
                     val n = text.trim().toIntOrNull()
                     if (n != null && n in 1..s.mesas) {
+                        glowMesa = n - 1
+                        glowTick++
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         scope.launch { listState.animateScrollToItem(n - 1) }
                     }
                 }
@@ -230,7 +247,13 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             ) {
                 if (s.mesas > 0) {
                     items(s.mesas) { i ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            Modifier.then(
+                                if (glowMesa == i) Modifier.border(2.dp, C.primary.copy(alpha = glowAlpha.value), RoundedCornerShape(16.dp)).padding(4.dp)
+                                else Modifier
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
