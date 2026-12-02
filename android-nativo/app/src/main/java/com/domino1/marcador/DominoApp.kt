@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -640,7 +641,12 @@ private fun EntryRow(
     onDelete: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().then(if (rowTag != null) Modifier.tutTag(rowTag) else Modifier)) {
+    val appear = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+    androidx.compose.animation.AnimatedVisibility(
+        visibleState = appear,
+        enter = androidx.compose.animation.fadeIn(tween(300)) + androidx.compose.animation.expandVertically(tween(300)),
+    ) {
+    Column(Modifier.fillMaxWidth().animateContentSize().then(if (rowTag != null) Modifier.tutTag(rowTag) else Modifier)) {
         HorizontalDivider(color = C.muted.copy(alpha = 0.2f))
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             FlowRow(
@@ -677,6 +683,7 @@ private fun EntryRow(
                 color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp),
             )
         }
+    }
     }
 }
 
