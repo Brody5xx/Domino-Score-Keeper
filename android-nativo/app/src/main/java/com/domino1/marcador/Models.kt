@@ -44,6 +44,7 @@ data class GameState(
     val customBgUri: String? = null,
     val textSize: String = "medium",
     val favoriteColors: List<String> = emptyList(),
+    val soundOn: Boolean = true,
 ) {
     companion object {
         fun default(lang: String) = GameState(
@@ -99,6 +100,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("customBgUri", customBgUri ?: JSONObject.NULL)
     .put("textSize", textSize)
     .put("favoriteColors", JSONArray(favoriteColors))
+    .put("soundOn", soundOn)
     .put("previousGames", JSONArray(previousGames.map { it.toJson() }))
 
 private fun parsePlayer(o: JSONObject) = Player(
@@ -149,6 +151,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         bgTheme = o.optString("bgTheme", "scatter").let { if (it in BG_THEMES) it else "scatter" },
         customBgUri = if (o.isNull("customBgUri")) null else o.optString("customBgUri").ifBlank { null },
         textSize = o.optString("textSize", "medium").let { if (it in listOf("small", "medium", "large")) it else "medium" },
+        soundOn = o.optBoolean("soundOn", true),
         favoriteColors = (o.optJSONArray("favoriteColors")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()).filter { it.startsWith("#") }.take(24),
     )
 }

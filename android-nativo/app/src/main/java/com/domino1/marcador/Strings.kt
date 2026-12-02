@@ -11,7 +11,7 @@ class Str(val lang: String) {
         return s
     }
 
-    operator fun get(key: String): String = m[key] ?: key
+    operator fun get(key: String): String = m[key] ?: EXTRA[lang]?.get(key) ?: EXTRA["es"]?.get(key) ?: key
 
     val remaining: (Int) -> String get() = { f("remaining", it) }
     val victory get() = this["victory"]
@@ -93,3 +93,11 @@ fun translatePlayerName(name: String, s: Str): String {
     if (m != null) return s.defaultPlayer(m.groupValues[1].toInt())
     return t
 }
+
+private val EXTRA: Map<String, Map<String, String>> = mapOf(
+    "es" to mapOf("soundTitle" to "Sonidos", "soundOn" to "Sonidos activados", "soundOff" to "Sonidos apagados"),
+    "en" to mapOf("soundTitle" to "Sounds", "soundOn" to "Sounds on", "soundOff" to "Sounds off"),
+    "pt" to mapOf("soundTitle" to "Sons", "soundOn" to "Sons ligados", "soundOff" to "Sons desligados"),
+    "fr" to mapOf("soundTitle" to "Sons", "soundOn" to "Sons activés", "soundOff" to "Sons désactivés"),
+    "it" to mapOf("soundTitle" to "Suoni", "soundOn" to "Suoni attivi", "soundOff" to "Suoni disattivati"),
+)

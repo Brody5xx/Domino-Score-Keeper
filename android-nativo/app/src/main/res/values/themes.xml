@@ -5,4 +5,10 @@
         <item name="android:statusBarColor">#0F0F14</item>
         <item name="android:navigationBarColor">#0F0F14</item>
     </style>
+    <style name="Theme.Domino.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#0F0F14</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenAnimationDuration">500</item>
+        <item name="postSplashScreenTheme">@style/Theme.Domino</item>
+    </style>
 </resources>

@@ -152,6 +152,12 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                         }
                     }
                 }
+                Section(t["soundTitle"]) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(t["soundOn"], s.soundOn) { vm.setSound(true) }
+                        SettingChip(t["soundOff"], !s.soundOn) { vm.setSound(false) }
+                    }
+                }
                 Section(t["bgTitle"]) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BG_CHOICES.forEach { (id, key) ->

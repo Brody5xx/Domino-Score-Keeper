@@ -176,6 +176,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTextSize(size: String) = update { s -> s.copy(textSize = size) }
 
+    fun setSound(on: Boolean) = update { s -> s.copy(soundOn = on) }
+
     fun addFavoriteColor(hex: String) = update { s ->
         if (s.favoriteColors.any { it.equals(hex, true) }) s else s.copy(favoriteColors = (s.favoriteColors + hex).takeLast(24))
     }

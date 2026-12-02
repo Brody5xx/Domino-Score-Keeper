@@ -158,3 +158,14 @@ val InterFont = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.inter_bold, androidx.compose.ui.text.font.FontWeight.Bold),
     androidx.compose.ui.text.font.Font(R.font.inter_extrabold, androidx.compose.ui.text.font.FontWeight.ExtraBold),
 )
+
+object Sfx {
+    private var tg: android.media.ToneGenerator? = null
+    private fun gen(): android.media.ToneGenerator? {
+        if (tg == null) tg = try { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 60) } catch (e: Throwable) { null }
+        return tg
+    }
+    fun add() { try { gen()?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 90) } catch (_: Throwable) {} }
+    fun win() { try { gen()?.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 350) } catch (_: Throwable) {} }
+    fun undo() { try { gen()?.startTone(android.media.ToneGenerator.TONE_PROP_NACK, 120) } catch (_: Throwable) {} }
+}

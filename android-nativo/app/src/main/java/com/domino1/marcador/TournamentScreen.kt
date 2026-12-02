@@ -257,7 +257,7 @@ private fun TSetup(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
         }
         itemsIndexed(s.teams, key = { _, tm -> tm.id }) { idx, team ->
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.card)
+                Modifier.animateItem().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.card)
                     .border(1.dp, C.border, RoundedCornerShape(14.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -460,7 +460,7 @@ private fun TBoard(s: TournamentState, vm: TournamentViewModel, t: Str, modifier
             itemsIndexed(current, key = { _, m -> m.id }) { _, m ->
                 val shape = RoundedCornerShape(14.dp)
                 Column(
-                    Modifier.fillMaxWidth().clip(shape).background(C.card)
+                    Modifier.animateItem().fillMaxWidth().clip(shape).background(C.card)
                         .border(if (highlight == m.id) 3.dp else 1.dp, if (highlight == m.id) C.primary else C.border, shape)
                         .padding(10.dp),
                 ) {

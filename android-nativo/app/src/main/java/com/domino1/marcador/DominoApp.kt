@@ -202,7 +202,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Filled.Refresh, null, tint = C.muted, modifier = Modifier.size(18.dp))
-                TextButton(onClick = { vm.undoReset(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
+                TextButton(onClick = { vm.undoReset(); if (real.soundOn) Sfx.undo(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) {
                     Text(t["undo"].uppercase(), color = C.primary, fontWeight = FontWeight.ExtraBold)
                 }
             }
@@ -394,6 +394,10 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     val useExtra = if (isTie) false else extra
                     vm.addEntry(addPlayer.id, pts, useExtra, isTie)
                     if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, pts, useExtra, isTie) }
+                    if (real.soundOn) {
+                        val newTotal = (totals[addPlayer.id] ?: 0) + pts
+                        if (pts > 0 && newTotal >= s.target) Sfx.win() else Sfx.add()
+                    }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     addFor = null
                 },
