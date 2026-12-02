@@ -89,6 +89,15 @@ jobs:
           echo "Tamano de la llave: $(wc -c < "$RUNNER_TEMP/release.jks") bytes"
           echo "Largo contrasena: ${#ANDROID_KEYSTORE_PASSWORD}  Largo alias: ${#ANDROID_KEY_ALIAS}"
           keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>&1 | sed -e 's/^/keytool: /' | head -12 || true
+          clase() { printf '%s' "$1" | sed -e 's/[a-z]/a/g; s/[A-Z]/A/g; s/[0-9]/9/g'; }
+          echo "Forma de la contrasena (a=minuscula A=MAYUSCULA 9=numero): $(clase "$ANDROID_KEYSTORE_PASSWORD" | od -c | head -4)"
+          echo "Forma del alias: $(clase "$ANDROID_KEY_ALIAS")"
+          sp=$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          kp=$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '[:space:]')
+          for c in sp kp; do
+            if keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "${!c}" >/dev/null 2>&1; then echo "ABRE con $c (largo ${#sp}/${#kp})"; fi
+          done
+          echo "Largos sin espacios: contrasena=${#sp} clave=${#kp}"
           huella=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null \
             | grep -m1 "SHA256:" | sed 's/.*SHA256: *//')
