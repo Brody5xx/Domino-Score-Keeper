@@ -395,7 +395,7 @@ private fun SoundPickerDialog(
                 if (s.customSounds.isNotEmpty()) {
                     Text(t["sndDeleteHint"], color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp)
                 }
-                SettingChip(t["sndPick"]) { onPickFile() }
+                SettingChip(t["sndPick"], false) { onPickFile() }
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text(t.close, color = C.primary, fontWeight = FontWeight.Bold) } },
