@@ -300,8 +300,9 @@ export default function MainScreen() {
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(lastWinPulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(lastWinPulse, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(lastWinPulse, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(lastWinPulse, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.delay(250),
       ]),
     );
     loop.start();
@@ -801,32 +802,27 @@ export default function MainScreen() {
           styles.playerCard,
           { borderColor: player.color },
           fullWidth && { width: "100%" },
-          glowIds.has(player.id) && {
-            borderWidth: 3,
-            shadowColor: player.color,
-            shadowOpacity: 0.9,
-            shadowRadius: 14,
-            shadowOffset: { width: 0, height: 0 },
-            elevation: 10,
-          },
         ]}
       >
-        {glowIds.has(player.id) && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFillObject,
-              {
-                backgroundColor: player.color,
-                opacity: lastWinPulse.interpolate({ inputRange: [0, 1], outputRange: [0.06, 0.24] }),
-              },
-            ]}
-          />
-        )}
         <Pressable
           style={[styles.playerHeader, { backgroundColor: player.color + "26" }]}
           onPress={() => setRenameModal({ playerId: player.id, value: translatePlayerName(player.name, lang), color: player.color })}
         >
+          {glowIds.has(player.id) && (
+            <View style={styles.lastWinDotWrap}>
+              <Animated.View
+                style={[
+                  styles.lastWinHalo,
+                  {
+                    backgroundColor: player.color,
+                    opacity: lastWinPulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.05] }),
+                    transform: [{ scale: lastWinPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.4] }) }],
+                  },
+                ]}
+              />
+              <View style={[styles.lastWinDot, { backgroundColor: player.color }]} />
+            </View>
+          )}
           <Text style={[styles.playerName, { color: player.color }]} numberOfLines={1}>
             {translatePlayerName(player.name, lang)}
           </Text>
@@ -2154,6 +2150,23 @@ function makeStyles(colors: ReturnType<typeof import("@/hooks/useColors").useCol
       overflow: "hidden",
       alignItems: "center",
       paddingBottom: 14,
+    },
+    lastWinDotWrap: {
+      width: 12,
+      height: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    lastWinHalo: {
+      position: "absolute",
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    lastWinDot: {
+      width: 9,
+      height: 9,
+      borderRadius: 4.5,
     },
     playerHeader: {
       width: "100%",
