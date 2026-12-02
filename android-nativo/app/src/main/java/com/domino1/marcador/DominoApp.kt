@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -112,7 +113,7 @@ private fun lastWinners(s: GameState): Set<String> {
 @Composable
 fun DominoApp(vm: GameViewModel) {
     val s by vm.state.collectAsState()
-    val t = strings(s.lang)
+    val t = remember(s.lang) { strings(s.lang) }
     val totals = remember(s.entries) { computeTotals(s.entries) }
     val glow = remember(s.players, s.entries, s.mesas) { lastWinners(s) }
     val haptic = LocalHapticFeedback.current
@@ -126,6 +127,7 @@ fun DominoApp(vm: GameViewModel) {
     var showRestart by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
 
     fun partnerOf(id: String): Player? {
@@ -157,7 +159,7 @@ fun DominoApp(vm: GameViewModel) {
     }
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
-        DominoBackground()
+        DominoBackground(s.bgTheme, s.customBgUri)
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             // ── Barra de arriba: metas ──
             Row(
@@ -169,6 +171,13 @@ fun DominoApp(vm: GameViewModel) {
                 TargetChip("100", s.target == 100) { vm.setTarget(100) }
                 TargetChip("200", s.target == 200) { vm.setTarget(200) }
                 TargetChip(if (isCustom) s.target.toString() else "...", isCustom) { showCustom = true }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
+                        .border(1.dp, C.border, RoundedCornerShape(12.dp))
+                        .clickable { showSettings = true },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Settings, null, tint = C.fg, modifier = Modifier.size(22.dp)) }
             }
 
             if (s.mesas > 0) {
@@ -375,6 +384,10 @@ fun DominoApp(vm: GameViewModel) {
 
         if (showHistory) {
             HistoryDialog(s, t, vm) { showHistory = false }
+        }
+
+        if (showSettings) {
+            SettingsDialog(s, t, vm) { showSettings = false }
         }
     }
 }

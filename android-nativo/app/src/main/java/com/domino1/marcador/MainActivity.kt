@@ -7,6 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
@@ -24,7 +29,16 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 val vm: GameViewModel = viewModel()
-                DominoApp(vm)
+                val st by vm.state.collectAsState()
+                val base = LocalDensity.current
+                val mult = when (st.textSize) {
+                    "small" -> 0.9f
+                    "large" -> 1.16f
+                    else -> 1f
+                }
+                CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * mult)) {
+                    DominoApp(vm)
+                }
             }
         }
     }

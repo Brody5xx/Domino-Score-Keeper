@@ -1,14 +1,25 @@
 package com.domino1.marcador
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 
@@ -31,14 +42,38 @@ fun parseColor(hex: String): Color =
         Color(0xFF3B82F6)
     }
 
-private data class Tile(val x: Float, val y: Float, val rot: Float, val a: Int, val b: Int)
+private data class Tile(val x: Float, val y: Float, val rot: Float, val a: Int, val b: Int, val scale: Float = 1f)
 
-private val TILES = listOf(
+private val SCATTER = listOf(
     Tile(0.10f, 0.05f, -20f, 3, 5), Tile(0.78f, 0.04f, 15f, 6, 2), Tile(0.45f, 0.14f, 70f, 1, 4),
     Tile(0.92f, 0.22f, -50f, 5, 5), Tile(0.05f, 0.30f, 40f, 2, 6), Tile(0.55f, 0.38f, -15f, 4, 1),
     Tile(0.88f, 0.48f, 30f, 3, 3), Tile(0.15f, 0.56f, -60f, 6, 0), Tile(0.60f, 0.62f, 55f, 2, 5),
     Tile(0.95f, 0.72f, -25f, 1, 1), Tile(0.30f, 0.78f, 20f, 4, 6), Tile(0.75f, 0.88f, -40f, 5, 3),
     Tile(0.08f, 0.92f, 10f, 0, 2),
+)
+
+private val DIAGONAL = (0 until 16).map { i ->
+    Tile(((i * 0.29f) % 1.15f) - 0.05f, 0.02f + i * 0.062f, -35f, i % 7, (i + 3) % 7)
+}
+
+private val GRID = (0 until 7).flatMap { r ->
+    (0 until 4).map { c ->
+        Tile(0.10f + c * 0.27f + if (r % 2 == 1) 0.13f else 0f, 0.05f + r * 0.14f, if ((r + c) % 2 == 0) 0f else 90f, (r + c) % 7, (r * 2 + c) % 7)
+    }
+}
+
+private val RADIAL: List<Tile> = listOf(0.18f to 6, 0.34f to 11, 0.50f to 16).flatMap { (radius, n) ->
+    (0 until n).map { i ->
+        val ang = (i.toFloat() / n) * 6.2831855f
+        Tile(
+            0.5f + radius * cos(ang), 0.5f + radius * 1.15f * sin(ang),
+            Math.toDegrees(ang.toDouble()).toFloat() + 90f, (i + 1) % 7, (i * 3) % 7, 0.8f,
+        )
+    }
+}
+
+private val GIANT = listOf(
+    Tile(0.25f, 0.18f, -25f, 6, 4, 2.4f), Tile(0.80f, 0.52f, 30f, 5, 2, 2.4f), Tile(0.25f, 0.88f, -35f, 3, 6, 2.4f),
 )
 
 private val PIPS: Map<Int, List<Pair<Float, Float>>> = mapOf(
@@ -51,28 +86,54 @@ private val PIPS: Map<Int, List<Pair<Float, Float>>> = mapOf(
     6 to listOf(0.25f to 0.2f, 0.75f to 0.2f, 0.25f to 0.5f, 0.75f to 0.5f, 0.25f to 0.8f, 0.75f to 0.8f),
 )
 
-/** Fondo con fichas de domino muy suaves. */
+/** Fondo: fichas de domino muy suaves (varios estilos) o la foto del usuario. */
 @Composable
-fun DominoBackground(modifier: Modifier = Modifier.fillMaxSize()) {
+fun DominoBackground(theme: String, photoPath: String?, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier = modifier) {
+        if (theme == "custom" && photoPath != null) {
+            val bmp by produceState<android.graphics.Bitmap?>(null, photoPath) {
+                value = withContext(Dispatchers.IO) {
+                    try {
+                        val o = BitmapFactory.Options().apply { inSampleSize = 2 }
+                        BitmapFactory.decodeFile(photoPath, o)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+            }
+            val b = bmp
+            if (b != null) {
+                Image(
+                    bitmap = b.asImageBitmap(), contentDescription = null,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+                return@Box
+            }
+        }
+        val tiles = when (theme) {
+            "diagonal" -> DIAGONAL
+            "grid" -> GRID
+            "radial" -> RADIAL
+            "giant" -> GIANT
+            else -> SCATTER
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val tw = size.width * 0.24f
-            val th = tw * 0.5f
             val line = Color.White.copy(alpha = 0.07f)
-            for (t in TILES) {
+            for (t in tiles) {
+                val tw = size.width * 0.24f * t.scale
+                val th = tw * 0.5f
                 val cx = size.width * t.x
                 val cy = size.height * t.y
+                val sw = 3f * t.scale.coerceAtMost(1.6f)
                 rotate(degrees = t.rot, pivot = Offset(cx, cy)) {
                     val left = cx - tw / 2
                     val top = cy - th / 2
                     drawRoundRect(
-                        color = line,
-                        topLeft = Offset(left, top),
-                        size = Size(tw, th),
-                        cornerRadius = CornerRadius(th * 0.18f),
-                        style = Stroke(width = 3f),
+                        color = line, topLeft = Offset(left, top), size = Size(tw, th),
+                        cornerRadius = CornerRadius(th * 0.18f), style = Stroke(width = sw),
                     )
-                    drawLine(line, Offset(cx, top), Offset(cx, top + th), strokeWidth = 3f)
+                    drawLine(line, Offset(cx, top), Offset(cx, top + th), strokeWidth = sw)
                     for ((half, value) in listOf(0 to t.a, 1 to t.b)) {
                         val hx = left + half * (tw / 2)
                         for ((px, py) in PIPS[value] ?: emptyList()) {

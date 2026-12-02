@@ -1,158 +1,80 @@
 package com.domino1.marcador
 
-class Str(
-    val remaining: (Int) -> String,
-    val victory: String,
-    val won: String,
-    val restart: String,
-    val restartAll: String,
-    val previous: String,
-    val pointsFor: String,
-    val editPoints: String,
-    val add: String,
-    val cancel: String,
-    val save: String,
-    val customTargetTitle: String,
-    val restartTitle: String,
-    val restartMsg: String,
-    val restartMesaTitle: (Int) -> String,
-    val restartMesaMsg: String,
-    val restartConfirm: String,
-    val previousGamesTitle: String,
-    val previousGamesEmpty: String,
-    val deleteGame: String,
-    val confirmDeleteGame: String,
-    val deleteConfirm: String,
-    val clearHistory: String,
-    val clearHistoryTitle: String,
-    val clearHistoryMsg: String,
-    val clearHistoryConfirm: String,
-    val gameTarget: String,
-    val close: String,
-    val renameTitle: String,
-    val pickColor: String,
-    val extraLabel: String,
-    val tieLabel: String,
-    val edited: String,
-    val recovered: String,
-    val forBoth: String,
-    val extraToggle: String,
-    val tie: String,
-    val mesaTitle: String,
-    val mesaLabel: (Int) -> String,
-    val searchPlaceholder: String,
-    val searchNotFound: String,
-    val shareApp: String,
-    val rateApp: String,
-    val shareMsg: String,
-    val defaultHome: String,
-    val defaultAway: String,
-    val defaultPlayer: (Int) -> String,
+/** Textos de la app en el idioma elegido. Los textos vienen de Translations.kt (es, en, pt, fr, it). */
+class Str(val lang: String) {
+    private val m: Map<String, String> = TX.data[lang] ?: TX.data.getValue("es")
+
+    /** Texto con {0}, {1}... reemplazados por los valores dados. */
+    fun f(key: String, vararg a: Any): String {
+        var s = m[key] ?: key
+        a.forEachIndexed { i, v -> s = s.replace("{$i}", v.toString()) }
+        return s
+    }
+
+    operator fun get(key: String): String = m[key] ?: key
+
+    val remaining: (Int) -> String get() = { f("remaining", it) }
+    val victory get() = this["victory"]
+    val won get() = this["won"]
+    val restart get() = this["restart"]
+    val restartAll get() = this["restartAll"]
+    val previous get() = this["previous"]
+    val pointsFor get() = this["pointsFor"]
+    val editPoints get() = this["editPoints"]
+    val add get() = this["add"]
+    val cancel get() = this["cancel"]
+    val save get() = this["save"]
+    val customTargetTitle get() = this["customTargetTitle"]
+    val restartTitle get() = this["restartTitle"]
+    val restartMsg get() = this["restartMsg"]
+    val restartMesaTitle: (Int) -> String get() = { f("restartMesaTitle", it) }
+    val restartMesaMsg get() = this["restartMesaMsg"]
+    val restartConfirm get() = this["restartConfirm"]
+    val previousGamesTitle get() = this["previousGamesTitle"]
+    val previousGamesEmpty get() = this["previousGamesEmpty"]
+    val deleteGame get() = this["deleteGame"]
+    val confirmDeleteGame get() = this["confirmDeleteGame"]
+    val deleteConfirm get() = this["deleteConfirm"]
+    val clearHistory get() = this["clearHistory"]
+    val clearHistoryTitle get() = this["clearHistoryTitle"]
+    val clearHistoryMsg get() = this["clearHistoryMsg"]
+    val clearHistoryConfirm get() = this["clearHistoryConfirm"]
+    val gameTarget get() = this["gameTarget"]
+    val close get() = this["close"]
+    val renameTitle get() = this["renameTitle"]
+    val pickColor get() = this["pickColor"]
+    val extraLabel get() = this["extraLabel"]
+    val tieLabel get() = this["tieLabel"]
+    val edited get() = this["edited"]
+    val recovered get() = this["recovered"]
+    val forBoth get() = this["forBoth"]
+    val extraToggle get() = this["extraToggle"]
+    val tie get() = this["tie"]
+    val mesaTitle get() = this["mesaTitle"]
+    val mesaLabel: (Int) -> String get() = { f("mesaLabel", it) }
+    val searchPlaceholder get() = this["searchPlaceholder"]
+    val searchNotFound get() = this["searchNotFound"]
+    val shareApp get() = this["shareApp"]
+    val rateApp get() = this["rateApp"]
+    val shareMsg get() = this["shareMsg"]
+
+    private val names = DEFAULT_NAMES[lang] ?: DEFAULT_NAMES.getValue("es")
+    val defaultHome get() = names.first
+    val defaultAway get() = names.second
+    val defaultPlayer: (Int) -> String get() = { names.third.replace("{0}", it.toString()) }
+}
+
+private val DEFAULT_NAMES = mapOf(
+    "es" to Triple("Casa", "Visitante", "Jugador {0}"),
+    "en" to Triple("House", "Visitors", "Player {0}"),
+    "pt" to Triple("Casa", "Visitantes", "Jogador {0}"),
+    "fr" to Triple("Maison", "Visiteurs", "Joueur {0}"),
+    "it" to Triple("Casa", "Visitatori", "Giocatore {0}"),
 )
 
-val StrEs = Str(
-    remaining = { "Faltan $it" },
-    victory = "¡Victoria!",
-    won = "GANÓ",
-    restart = "Reiniciar",
-    restartAll = "Reiniciar todo",
-    previous = "Anterior",
-    pointsFor = "Puntos —",
-    editPoints = "Editar puntos",
-    add = "Agregar",
-    cancel = "Cancelar",
-    save = "Guardar",
-    customTargetTitle = "Meta personalizada",
-    restartTitle = "¿Reiniciar partida?",
-    restartMsg = "Se borrarán todas las anotaciones. La partida queda guardada en Anterior.",
-    restartMesaTitle = { "¿Reiniciar la mesa $it?" },
-    restartMesaMsg = "Se borrarán las anotaciones de esta mesa. Las demás mesas no cambian.",
-    restartConfirm = "Reiniciar",
-    previousGamesTitle = "Partidas anteriores",
-    previousGamesEmpty = "No hay partidas guardadas",
-    deleteGame = "¿Borrar partida?",
-    confirmDeleteGame = "Esta partida se eliminará del historial.",
-    deleteConfirm = "Borrar",
-    clearHistory = "Borrar historial",
-    clearHistoryTitle = "¿Borrar todo el historial?",
-    clearHistoryMsg = "Se eliminarán todas las partidas guardadas.",
-    clearHistoryConfirm = "Borrar todo",
-    gameTarget = "Meta",
-    close = "Cerrar",
-    renameTitle = "Nombre del jugador",
-    pickColor = "Color",
-    extraLabel = "Extras",
-    tieLabel = "Empate",
-    edited = "Editado",
-    recovered = "Recuperado",
-    forBoth = "Para ambos",
-    extraToggle = "Extras",
-    tie = "Empaté",
-    mesaTitle = "Mesas",
-    mesaLabel = { "Mesa $it" },
-    searchPlaceholder = "Buscar mesa...",
-    searchNotFound = "No se encontró la mesa",
-    shareApp = "Compartir app",
-    rateApp = "Calificar app",
-    shareMsg = "Mira DOMINO #1, el marcador de dominó gratis:",
-    defaultHome = "Casa",
-    defaultAway = "Visitante",
-    defaultPlayer = { "Jugador $it" },
-)
+fun strings(lang: String): Str = Str(lang)
 
-val StrEn = Str(
-    remaining = { "$it left" },
-    victory = "Victory!",
-    won = "WON",
-    restart = "Restart",
-    restartAll = "Restart all",
-    previous = "Previous",
-    pointsFor = "Points —",
-    editPoints = "Edit points",
-    add = "Add",
-    cancel = "Cancel",
-    save = "Save",
-    customTargetTitle = "Custom target",
-    restartTitle = "Restart game?",
-    restartMsg = "All scores will be cleared. The game is kept in Previous.",
-    restartMesaTitle = { "Restart table $it?" },
-    restartMesaMsg = "This table's scores will be cleared. Other tables stay the same.",
-    restartConfirm = "Restart",
-    previousGamesTitle = "Previous games",
-    previousGamesEmpty = "No saved games",
-    deleteGame = "Delete game?",
-    confirmDeleteGame = "This game will be removed from history.",
-    deleteConfirm = "Delete",
-    clearHistory = "Clear history",
-    clearHistoryTitle = "Clear all history?",
-    clearHistoryMsg = "All saved games will be deleted.",
-    clearHistoryConfirm = "Clear all",
-    gameTarget = "Target",
-    close = "Close",
-    renameTitle = "Player name",
-    pickColor = "Color",
-    extraLabel = "Extras",
-    tieLabel = "Tie",
-    edited = "Edited",
-    recovered = "Recovered",
-    forBoth = "For both",
-    extraToggle = "Extras",
-    tie = "Tie",
-    mesaTitle = "Tables",
-    mesaLabel = { "Table $it" },
-    searchPlaceholder = "Search table...",
-    searchNotFound = "Table not found",
-    shareApp = "Share app",
-    rateApp = "Rate app",
-    shareMsg = "Check out DOMINO #1, the free dominoes scoreboard:",
-    defaultHome = "House",
-    defaultAway = "Visitors",
-    defaultPlayer = { "Player $it" },
-)
-
-fun strings(lang: String): Str = if (lang == "en") StrEn else StrEs
-
-private val HOME_NAMES = setOf("Casa", "House")
+private val HOME_NAMES = setOf("Casa", "House", "Maison")
 private val AWAY_NAMES = setOf("Visitante", "Visitors", "Visitantes", "Visiteurs", "Visitatori")
 private val PLAYER_RE = Regex("^(?:Jugador|Player|Jogador|Joueur|Giocatore)\\s+(\\d+)$")
 

@@ -152,4 +152,27 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun clearPreviousGames() = update { s -> s.copy(previousGames = emptyList()) }
 
     fun setLang(lang: String) = update { s -> s.copy(lang = lang) }
+
+    fun setBgTheme(theme: String) = update { s -> if (theme in BG_THEMES) s.copy(bgTheme = theme) else s }
+
+    fun setCustomBg(path: String?) = update { s ->
+        s.copy(customBgUri = path, bgTheme = if (path != null) "custom" else if (s.bgTheme == "custom") "scatter" else s.bgTheme)
+    }
+
+    fun setTextSize(size: String) = update { s -> s.copy(textSize = size) }
+
+    fun setPlayerCount(count: Int) = update { s ->
+        val wanted = count.coerceIn(2, 8)
+        if (wanted == s.players.size) return@update s
+        var players = s.players
+        if (wanted > players.size) {
+            players = players + (players.size until wanted).map { i ->
+                Player("p" + System.currentTimeMillis() + "_" + i, "Jugador ${i + 1}", PLAYER_COLORS[i % PLAYER_COLORS.size])
+            }
+        } else {
+            players = players.take(wanted)
+        }
+        val kept = players.map { it.id }.toSet()
+        s.copy(players = players, entries = s.entries.filter { it.playerId in kept }, mesas = 0)
+    }
 }

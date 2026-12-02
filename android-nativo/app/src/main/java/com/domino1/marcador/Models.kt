@@ -8,6 +8,8 @@ val PLAYER_COLORS = listOf(
     "#0EA5E9", "#6366F1", "#84CC16", "#EAB308", "#DC2626", "#DB2777", "#7C3AED", "#0891B2",
 )
 
+val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "custom")
+
 data class Player(val id: String, val name: String, val color: String)
 
 data class ScoreEntry(
@@ -38,6 +40,9 @@ data class GameState(
     val previousGames: List<PreviousGame>,
     val mesas: Int,
     val lang: String,
+    val bgTheme: String = "scatter",
+    val customBgUri: String? = null,
+    val textSize: String = "medium",
 ) {
     companion object {
         fun default(lang: String) = GameState(
@@ -89,6 +94,9 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("target", target)
     .put("mesas", mesas)
     .put("lang", lang)
+    .put("bgTheme", bgTheme)
+    .put("customBgUri", customBgUri ?: JSONObject.NULL)
+    .put("textSize", textSize)
     .put("previousGames", JSONArray(previousGames.map { it.toJson() }))
 
 private fun parsePlayer(o: JSONObject) = Player(
@@ -136,5 +144,8 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         },
         mesas = o.optInt("mesas", 0).coerceIn(0, 20),
         lang = o.optString("lang", fallbackLang),
+        bgTheme = o.optString("bgTheme", "scatter").let { if (it in BG_THEMES) it else "scatter" },
+        customBgUri = if (o.isNull("customBgUri")) null else o.optString("customBgUri").ifBlank { null },
+        textSize = o.optString("textSize", "medium").let { if (it in listOf("small", "medium", "large")) it else "medium" },
     )
 }
