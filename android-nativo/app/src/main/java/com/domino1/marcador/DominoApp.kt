@@ -386,6 +386,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 name = translatePlayerName(addPlayer.name, t),
                 hasPartner = partnerOf(addPlayer.id) != null,
                 members = addPlayer.members,
+                currentTotal = totals[addPlayer.id] ?: 0,
+                target = s.target,
                 t = t,
                 onDismiss = { addFor = null },
                 onAdd = { pts, extra, both, whoDid ->
@@ -763,11 +765,30 @@ private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit
 }
 
 @Composable
+private fun BoxCheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().hClickable { onChange(!checked) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
+                .background(if (checked) C.primary else Color.Transparent)
+                .border(1.5.dp, if (checked) C.primary else C.border, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center,
+        ) { if (checked) Icon(Fi.Check, null, tint = C.bg, modifier = Modifier.size(14.dp)) }
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
 private fun AddDialog(
     color: Color,
     name: String,
     hasPartner: Boolean,
     members: List<String>,
+    currentTotal: Int,
+    target: Int,
     t: Str,
     onDismiss: () -> Unit,
     onAdd: (Int, Boolean, Boolean, String) -> Unit,
@@ -783,64 +804,92 @@ private fun AddDialog(
         val v = text.toIntOrNull()
         if (v != null && v >= 0) onAdd(v, extra, both, who) else onDismiss()
     }
-    AlertDialog(
+    val pts = text.toIntOrNull()?.takeIf { it > 0 } ?: 0
+    val left = target - (currentTotal + pts)
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = C.card,
-        title = {
-            Row {
-                Text(t.pointsFor + " ", color = C.fg, fontWeight = FontWeight.Bold)
-                Text(name, color = color, fontWeight = FontWeight.Bold)
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            Modifier.fillMaxWidth(0.86f).clip(RoundedCornerShape(20.dp)).background(C.card)
+                .border(1.dp, C.border, RoundedCornerShape(20.dp)).padding(24.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Text(t.pointsFor + " ", color = C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(name, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-        },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) text = it },
-                    singleLine = true,
-                    placeholder = { Text("0", color = C.muted, fontSize = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
-                    textStyle = TextStyle(color = C.fg, fontSize = 28.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    colors = fieldColors(),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
-                val names = members.filter { it.isNotBlank() }
-                if (names.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(t["whoDominated"], color = C.muted, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        names.forEach { n ->
-                            val sel = who == n
-                            Box(
-                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                    .background(if (sel) color.copy(alpha = 0.2f) else C.surface)
-                                    .border(1.5.dp, if (sel) color else C.border, RoundedCornerShape(10.dp))
-                                    .hClickable { who = if (sel) "" else n }.padding(vertical = 10.dp, horizontal = 6.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { Text(n, color = if (sel) color else C.fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1) }
-                        }
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.text.BasicTextField(
+                value = text,
+                onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) text = it },
+                singleLine = true,
+                textStyle = TextStyle(color = C.fg, fontSize = 28.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(C.fg),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                decorationBox = { inner ->
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.bg)
+                            .border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (text.isEmpty()) Text("0", color = C.muted, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        inner()
+                    }
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (left <= 0) t["willWin"] else t.remaining(left),
+                color = if (left <= 0) color else C.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+            val names = members.filter { it.isNotBlank() }
+            if (names.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(t["whoDominated"], color = C.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    names.forEach { n ->
+                        val sel = who == n
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) color.copy(alpha = 0.2f) else C.surface)
+                                .border(1.5.dp, if (sel) color else C.border, RoundedCornerShape(10.dp))
+                                .hClickable { who = if (sel) "" else n }.padding(vertical = 10.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(n, color = if (sel) color else C.fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1) }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                if (hasPartner) CheckRow(t.forBoth, both) { both = it }
-                CheckRow(t.extraToggle, extra) { extra = it }
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { onTie(both) },
-                    modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, C.border),
-                ) { Text(t.tie, color = C.fg) }
             }
-        },
-        confirmButton = {
-            Button(onClick = { submit() }, colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.Black)) {
-                Text(t.add, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            if (hasPartner) BoxCheckRow(t.forBoth, both) { both = it }
+            BoxCheckRow(t.extraToggle, extra) { extra = it }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(1.dp, C.border, RoundedCornerShape(50))
+                    .hClickable { onTie(both) }.padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(Fi.MinusCircle, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(t.tie, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
-    )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(C.input).hClickable(onClick = onDismiss).padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(t.cancel, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(color).hClickable { submit() }.padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(t.add, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
 }
 
 @Composable
