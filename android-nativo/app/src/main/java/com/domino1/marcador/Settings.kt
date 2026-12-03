@@ -160,7 +160,8 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     try {
                         val dir = File(ctx.filesDir, "fondos").apply { mkdirs() }
                         dir.listFiles()?.forEach { it.delete() }
-                        val out = File(dir, "fondo_" + System.currentTimeMillis() + ".jpg")
+                        val isVideo = (ctx.contentResolver.getType(uri) ?: "").startsWith("video")
+                        val out = File(dir, "fondo_" + System.currentTimeMillis() + (if (isVideo) ".mp4" else ".jpg"))
                         ctx.contentResolver.openInputStream(uri)?.use { input ->
                             out.outputStream().use { input.copyTo(it) }
                         }
@@ -294,7 +295,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                             if (s.customBgUri != null) t["bgChangePhoto"] else t["bgPickPhoto"],
                             s.bgTheme == "custom" && s.customBgUri != null,
                         ) {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                         }
                         if (s.customBgUri != null) {
                             SettingChip(t["bgRemovePhoto"], false) { vm.setCustomBg(null) }

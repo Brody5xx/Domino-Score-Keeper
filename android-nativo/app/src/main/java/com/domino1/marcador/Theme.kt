@@ -90,6 +90,11 @@ private val PIPS: Map<Int, List<Pair<Float, Float>>> = mapOf(
 @Composable
 fun DominoBackground(theme: String, photoPath: String?, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier = modifier) {
+        if (theme == "custom" && photoPath != null && photoPath.endsWith(".mp4") && java.io.File(photoPath).exists()) {
+            VideoBg(photoPath)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+            return@Box
+        }
         if (theme == "custom" && photoPath != null) {
             val bmp by produceState<android.graphics.Bitmap?>(null, photoPath) {
                 value = withContext(Dispatchers.IO) {
@@ -144,4 +149,66 @@ fun DominoBackground(theme: String, photoPath: String?, modifier: Modifier = Mod
             }
         }
     }
+}
+
+
+/** Video de fondo: se repite, sin sonido, recortado para llenar la pantalla (cualquier tamano). */
+@Composable
+private fun VideoBg(path: String) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val holder = androidx.compose.runtime.remember(path) { arrayOfNulls<android.media.MediaPlayer>(1) }
+    val vsize = androidx.compose.runtime.remember(path) { intArrayOf(0, 0) }
+    androidx.compose.runtime.DisposableEffect(lifecycle, path) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            try {
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) holder[0]?.pause()
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_START) holder[0]?.start()
+            } catch (_: Throwable) {}
+        }
+        lifecycle.addObserver(obs)
+        onDispose {
+            lifecycle.removeObserver(obs)
+            try { holder[0]?.release() } catch (_: Throwable) {}
+            holder[0] = null
+        }
+    }
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { c ->
+            val tv = android.view.TextureView(c)
+            fun crop() {
+                val w = tv.width.toFloat(); val h = tv.height.toFloat()
+                val vw = vsize[0].toFloat(); val vh = vsize[1].toFloat()
+                if (w <= 0f || h <= 0f || vw <= 0f || vh <= 0f) return
+                val sc = maxOf(w / vw, h / vh)
+                val m = android.graphics.Matrix()
+                m.setScale(vw * sc / w, vh * sc / h, w / 2f, h / 2f)
+                tv.setTransform(m)
+            }
+            tv.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                    try {
+                        val mp = android.media.MediaPlayer()
+                        mp.setDataSource(path)
+                        mp.setSurface(android.view.Surface(st))
+                        mp.isLooping = true
+                        mp.setVolume(0f, 0f)
+                        mp.setOnVideoSizeChangedListener { _, vw, vh -> vsize[0] = vw; vsize[1] = vh; crop() }
+                        mp.setOnPreparedListener { it.start() }
+                        mp.setOnErrorListener { _, _, _ -> true }
+                        mp.prepareAsync()
+                        holder[0] = mp
+                    } catch (_: Throwable) {}
+                }
+                override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) { crop() }
+                override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                    try { holder[0]?.release() } catch (_: Throwable) {}
+                    holder[0] = null
+                    return true
+                }
+                override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+            }
+            tv
+        },
+    )
 }

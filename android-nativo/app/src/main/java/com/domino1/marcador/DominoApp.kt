@@ -1020,6 +1020,37 @@ private fun NumberDialog(
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
+private fun ColorSwatch(hex: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+    val sc by androidx.compose.animation.core.animateFloatAsState(if (selected) 1.12f else 1f, androidx.compose.animation.core.spring(0.5f, 500f), label = "sw")
+    val col = parseColor(hex)
+    Box(
+        Modifier.size(40.dp).graphicsLayer { scaleX = sc; scaleY = sc }
+            .clip(CircleShape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(col.copy(alpha = 0.78f), col)))
+            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.14f), CircleShape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.animation.AnimatedVisibility(selected, enter = androidx.compose.animation.scaleIn(), exit = androidx.compose.animation.scaleOut()) {
+            Icon(Fi.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun DialogPanel(title: String, hint: String? = null, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.surface)
+            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(18.dp)).padding(14.dp),
+    ) {
+        Text(title, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        if (hint != null) Text(hint, color = C.muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        content()
+    }
+}
+
+@Composable
 private fun RenameDialog(
     initialName: String,
     initialColor: String,
@@ -1035,91 +1066,125 @@ private fun RenameDialog(
     var m1 by remember { mutableStateOf(initialMembers.getOrElse(0) { "" }) }
     var m2 by remember { mutableStateOf(initialMembers.getOrElse(1) { "" }) }
     var color by remember { mutableStateOf(initialColor) }
-    AlertDialog(
+    val accent by androidx.compose.animation.animateColorAsState(parseColor(color), tween(250), label = "acc")
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = C.card,
-        title = { Text(t.renameTitle, color = C.fg, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 24.dp).fillMaxWidth().heightIn(max = 760.dp)
+                .clip(RoundedCornerShape(28.dp)).background(C.card)
+                .border(1.5.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(28.dp)),
+        ) {
+            // Encabezado con el color elegido
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent)))
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
+                    Icon(Fi.Edit2, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(t.renameTitle, color = C.fg, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text(name.ifBlank { "…" }, color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= 24) name = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = parseColor(color), fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = TextStyle(color = accent, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSave(name, color, listOf(m1, m2)) }),
                     colors = fieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(14.dp))
-                Text(t["membersTitle"], color = C.muted, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = m1, onValueChange = { if (it.length <= 20) m1 = it }, singleLine = true,
-                        placeholder = { Text(t.defaultPlayer(1), color = C.muted, fontSize = 14.sp) },
-                        textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = m2, onValueChange = { if (it.length <= 20) m2 = it }, singleLine = true,
-                        placeholder = { Text(t.defaultPlayer(2), color = C.muted, fontSize = 14.sp) },
-                        textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(t.pickColor, color = C.muted, fontSize = 13.sp)
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    PLAYER_COLORS.forEach { hex ->
-                        val sel = hex.equals(color, ignoreCase = true)
-                        Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(parseColor(hex))
-                                .border(if (sel) 3.dp else 0.dp, Color.White, CircleShape)
-                                .hClickable(bounce = true) { color = hex },
+                DialogPanel(t["membersTitle"]) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = m1, onValueChange = { if (it.length <= 20) m1 = it }, singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            placeholder = { Text(t.defaultPlayer(1), color = C.muted, fontSize = 14.sp) },
+                            textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = m2, onValueChange = { if (it.length <= 20) m2 = it }, singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            placeholder = { Text(t.defaultPlayer(2), color = C.muted, fontSize = 14.sp) },
+                            textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(t.colorWheelLabel, color = C.muted, fontSize = 13.sp)
-                Text(t.colorWheelHint, color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp)
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ColorWheel(current = parseColor(color), onPick = { color = it }, wheelSize = 210.dp)
-                }
-                Spacer(Modifier.height(8.dp))
-                val isFav = favorites.any { it.equals(color, true) }
-                TextButton(onClick = { if (!isFav) onAddFav(color) }, enabled = !isFav) {
-                    Text(t.saveFavoriteColor, color = if (isFav) C.muted else parseColor(color), fontWeight = FontWeight.Bold)
-                }
-                Text(t.favoriteColors, color = C.muted, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                if (favorites.isEmpty()) {
-                    Text(t.noFavoriteColors, color = C.muted.copy(alpha = 0.7f), fontSize = 12.sp)
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        favorites.forEach { hex ->
-                            val sel = hex.equals(color, true)
-                            Box(
-                                Modifier.size(36.dp).clip(CircleShape).background(parseColor(hex))
-                                    .border(if (sel) 3.dp else 0.dp, Color.White, CircleShape)
-                                    .combinedClickable(onClick = { color = hex }, onLongClick = { onRemoveFav(hex) }),
-                            )
+                DialogPanel(t.pickColor) {
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PLAYER_COLORS.forEach { hex ->
+                            ColorSwatch(hex, hex.equals(color, ignoreCase = true), { color = hex })
                         }
                     }
-                    Text(t.removeFavoriteColor + " (mantén presionado)", color = C.muted.copy(alpha = 0.6f), fontSize = 10.sp)
                 }
+                DialogPanel(t.colorWheelLabel, t.colorWheelHint) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        ColorWheel(current = parseColor(color), onPick = { color = it }, wheelSize = 220.dp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val isFav = favorites.any { it.equals(color, true) }
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (isFav) C.card else accent.copy(alpha = 0.16f))
+                            .border(1.dp, if (isFav) C.border else accent, RoundedCornerShape(14.dp))
+                            .hClickable { if (!isFav) onAddFav(color) }
+                            .padding(vertical = 11.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Fi.Star, null, tint = if (isFav) C.muted else accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(t.saveFavoriteColor, color = if (isFav) C.muted else accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+                DialogPanel(t.favoriteColors) {
+                    if (favorites.isEmpty()) {
+                        Text(t.noFavoriteColors, color = C.muted.copy(alpha = 0.7f), fontSize = 12.sp)
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            favorites.forEach { hex ->
+                                ColorSwatch(hex, hex.equals(color, true), { color = hex }, { onRemoveFav(hex) })
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(t.removeFavoriteColor + " (mantén presionado)", color = C.muted.copy(alpha = 0.6f), fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
             }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(name, color, listOf(m1, m2)) }, colors = ButtonDefaults.buttonColors(containerColor = parseColor(color), contentColor = Color.Black)) {
-                Text(t.save, fontWeight = FontWeight.Bold)
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(C.input).hClickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { Text(t.cancel, color = C.fg, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(accent)
+                        .hClickable(bounce = true) { onSave(name, color, listOf(m1, m2)) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(t.save, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
-    )
+        }
+    }
 }
 
 @Composable
