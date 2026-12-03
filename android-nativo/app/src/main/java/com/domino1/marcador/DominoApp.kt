@@ -226,7 +226,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, style = TinyStyle)
+                    Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Box(
                         Modifier.tutTag("trophy").size(38.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (tournamentOn) C.primary.copy(alpha = 0.10f) else C.card)
