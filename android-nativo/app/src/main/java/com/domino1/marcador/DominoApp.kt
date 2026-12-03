@@ -1171,45 +1171,16 @@ private fun AddDialog(
                 Text(tx(t.lang, "Mantén presionado un botón para editarlo o borrarlo", "Press and hold a button to edit or delete it"), color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp)
             }
             if (creating) {
-                AlertDialog(
-                    onDismissRequest = { creating = false },
-                    containerColor = C.card,
-                    title = { Text(if (editId == null) tx(t.lang, "Nuevo botón rápido", "New quick button") else tx(t.lang, "Editar botón", "Edit button"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = qName, onValueChange = { qName = it.take(20) }, singleLine = true,
-                                placeholder = { Text(tx(t.lang, "Nombre (ej. Capicúa)", "Name (e.g. Capicua)"), color = C.muted) },
-                                textStyle = TextStyle(color = C.fg, fontSize = 18.sp), colors = fieldColors(),
-                            )
-                            OutlinedTextField(
-                                value = qPts, onValueChange = { v -> qPts = v.filter { it.isDigit() }.take(4) }, singleLine = true,
-                                placeholder = { Text(tx(t.lang, "Puntos (ej. 25)", "Points (e.g. 25)"), color = C.muted) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                textStyle = TextStyle(color = C.fg, fontSize = 18.sp), colors = fieldColors(),
-                            )
-                        }
+                QuickButtonDialog(
+                    lang = t.lang, cancelText = t.cancel, saveText = t.save,
+                    initialName = qName, initialPoints = qPts, editing = editId != null,
+                    onDismiss = { creating = false },
+                    onSave = { n, v ->
+                        val id = editId
+                        if (id == null) onCreateQuick(n, v) else onEditQuick(id, n, v)
+                        creating = false
                     },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            val v = qPts.toIntOrNull()
-                            if (qName.isNotBlank() && v != null && v > 0) {
-                                val id = editId
-                                if (id == null) onCreateQuick(qName, v) else onEditQuick(id, qName, v)
-                            }
-                            creating = false
-                        }) { Text(t.save, color = C.primary, fontWeight = FontWeight.Bold) }
-                    },
-                    dismissButton = {
-                        Row {
-                            if (editId != null) {
-                                TextButton(onClick = { editId?.let(onDeleteQuick); creating = false }) {
-                                    Text(tx(t.lang, "Borrar", "Delete"), color = C.destructive, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            TextButton(onClick = { creating = false }) { Text(t.cancel, color = C.fg) }
-                        }
-                    },
+                    onDelete = { editId?.let(onDeleteQuick); creating = false },
                 )
             }
             Spacer(Modifier.height(10.dp))
