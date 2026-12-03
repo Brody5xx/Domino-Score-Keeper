@@ -2,6 +2,8 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "Temporal" to arrayOf("Temporário", "Temporaire", "Temporaneo"),
+    "Ver pantalla de bienvenida" to arrayOf("Ver tela de boas-vindas", "Voir l'écran de bienvenue", "Mostra schermata di benvenuto"),
     "Rendimiento" to arrayOf("Desempenho", "Performance", "Prestazioni"),
     "Efectos completos" to arrayOf("Efeitos completos", "Effets complets", "Effetti completi"),
     "Menos efectos" to arrayOf("Menos efeitos", "Moins d'effets", "Meno effetti"),

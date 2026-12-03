@@ -267,7 +267,7 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setLowFx(on: Boolean) = update { s -> s.copy(lowFx = on) }
 
-    fun setWelcomeSeen() = update { s -> s.copy(welcomeSeen = true) }
+    fun setWelcomeSeen(seen: Boolean = true) = update { s -> s.copy(welcomeSeen = seen) }
 
     fun setTapSound(on: Boolean) = update { s -> s.copy(tapSound = on) }
 

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,43 +54,63 @@ fun WelcomeScreen(lang: String, onDone: () -> Unit) {
     val bob by tr.animateFloat(-1f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "wb")
     Box(Modifier.fillMaxSize().background(C.bg)) {
         DominoBackground("mesa", null)
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_icon_art), contentDescription = null,
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
+                )
+                Spacer(Modifier.weight(1f))
                 Text(
-                    tx(lang, "Omitir", "Skip"), color = C.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).hClickable(onClick = onDone).padding(horizontal = 12.dp, vertical = 8.dp),
+                    tx(lang, "Omitir", "Skip"), color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f))
+                        .hClickable(onClick = onDone).padding(horizontal = 16.dp, vertical = 9.dp),
                 )
             }
             HorizontalPager(pager, Modifier.weight(1f)) { i ->
                 val off = ((pager.currentPage - i) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                 Column(
-                    Modifier.fillMaxSize().graphicsLayer { alpha = 1f - off * 0.8f; scaleX = 1f - off * 0.15f; scaleY = 1f - off * 0.15f },
+                    Modifier.fillMaxSize().graphicsLayer { alpha = 1f - off * 0.8f; scaleX = 1f - off * 0.12f; scaleY = 1f - off * 0.12f },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    Box(
-                        Modifier.size(150.dp).graphicsLayer { translationY = bob * 10f }.clip(CircleShape)
-                            .background(C.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(pages[i].first, fontSize = 72.sp) }
-                    Spacer(Modifier.height(28.dp))
-                    Text(pages[i].second, color = C.fg, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(12.dp))
-                    Text(pages[i].third, color = C.muted, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 22.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                    if (i == 0) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_icon_art), contentDescription = null,
+                            modifier = Modifier.size(190.dp).graphicsLayer { translationY = bob * 10f }.clip(RoundedCornerShape(40.dp)),
+                        )
+                    } else {
+                        Box(
+                            Modifier.size(150.dp).graphicsLayer { translationY = bob * 10f }.clip(CircleShape)
+                                .background(C.primary.copy(alpha = 0.25f)),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(pages[i].first, fontSize = 72.sp) }
+                    }
+                    Spacer(Modifier.height(26.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(androidx.compose.ui.graphics.Color(0xE6101018))
+                            .border(1.5.dp, C.primary.copy(alpha = 0.7f), RoundedCornerShape(24.dp)).padding(horizontal = 20.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(pages[i].second, color = androidx.compose.ui.graphics.Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(10.dp))
+                        Text(pages[i].third, color = androidx.compose.ui.graphics.Color(0xFFE8E8F0), fontSize = 18.sp, textAlign = TextAlign.Center, lineHeight = 26.sp)
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 16.dp)) {
                 pages.indices.forEach { i ->
                     val w by animateFloatAsState(if (pager.currentPage == i) 26f else 8f, tween(250), label = "dot")
-                    Box(Modifier.height(8.dp).width(w.dp).clip(CircleShape).background(if (pager.currentPage == i) C.primary else C.border))
+                    Box(Modifier.height(8.dp).width(w.dp).clip(CircleShape).background(if (pager.currentPage == i) C.primary else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.35f)))
                 }
             }
             val last = pager.currentPage == pages.size - 1
             Box(
-                Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(18.dp)).background(C.primary)
+                Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(18.dp)).background(C.primary)
                     .hClickable(bounce = true) { if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (last) tx(lang, "Empezar", "Start") else tx(lang, "Siguiente", "Next"), color = androidx.compose.ui.graphics.Color.Black, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (last) tx(lang, "Empezar", "Start") else tx(lang, "Siguiente", "Next"), color = androidx.compose.ui.graphics.Color.Black, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }

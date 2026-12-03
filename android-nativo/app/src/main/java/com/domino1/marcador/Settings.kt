@@ -385,6 +385,9 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     Row {
                     }
                 }
+                Section(tx(s.lang, "Temporal", "Temporary")) {
+                    SettingChip(tx(s.lang, "Ver pantalla de bienvenida", "Show welcome screen"), false) { vm.setWelcomeSeen(false); onClose() }
+                }
                 Section(tx(s.lang, "Rendimiento", "Performance")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingChip(tx(s.lang, "Efectos completos", "Full effects"), !s.lowFx) { vm.setLowFx(false) }
