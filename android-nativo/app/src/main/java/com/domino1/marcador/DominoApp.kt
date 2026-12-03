@@ -771,11 +771,6 @@ private fun EntryRow(
                         Text(e.by, color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                             modifier = Modifier.alpha(if (e.deleted) 0.4f else 1f))
                     }
-                    if (e.recovered && !e.deleted) {
-                        Box(Modifier.clip(RoundedCornerShape(4.dp)).background(C.primary.copy(alpha = 0.125f)).padding(horizontal = 5.dp, vertical = 2.dp)) {
-                            Text(t.recovered, color = C.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, style = TinyStyle)
-                        }
-                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.clip(RoundedCornerShape(6.dp)).hClickable(onClick = onEdit).padding(4.dp)) {
@@ -794,13 +789,18 @@ private fun EntryRow(
                 enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(250)),
                 exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(250)),
             ) {
-                Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    e.history.reversed().forEachIndexed { hIdx, h ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${t.previous} ${e.history.size - hIdx}", color = gray, fontSize = 11.sp)
-                            Text("+$h", color = gray, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
+                Text(
+                    e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
+                    color = gray, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 20.dp, end = 10.dp, bottom = 3.dp),
+                )
+            }
+            if (e.recovered && !e.deleted) {
+                Box(
+                    Modifier.padding(start = 20.dp, bottom = 3.dp).clip(RoundedCornerShape(4.dp))
+                        .background(C.primary.copy(alpha = 0.125f)).padding(horizontal = 5.dp, vertical = 2.dp),
+                ) {
+                    Text(t.recovered, color = C.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, style = TinyStyle)
                 }
             }
         }
