@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
@@ -48,6 +49,9 @@ private val ICE = arrayOf(
     floatArrayOf(412f, 1015f, 440f, 1015f, 458f, 1110f, 445f, 1150f, 420f, 1150f),
     floatArrayOf(640f, 1110f, 690f, 1100f, 718f, 1150f, 710f, 1205f, 660f, 1215f, 636f, 1170f),
 )
+
+private val ICE_X = floatArrayOf(142f, 371f, 398f, 622f)
+private val ICE_Y = floatArrayOf(1028f, 1046f, 1001f, 1086f)
 
 private class SloshSim {
     var lvl = 0f
@@ -110,6 +114,10 @@ fun SloshBg() {
     var tick by remember { mutableIntStateOf(0) }
     val tiltX = remember { floatArrayOf(0f) }
     val kick = remember { floatArrayOf(0f, 0f) }
+    val iceBmp = arrayOf(
+        ImageBitmap.imageResource(R.drawable.ice_0), ImageBitmap.imageResource(R.drawable.ice_1),
+        ImageBitmap.imageResource(R.drawable.ice_2), ImageBitmap.imageResource(R.drawable.ice_3),
+    )
     val bw0 = bmp.width.toFloat()
     val bh0 = bmp.height.toFloat()
 
@@ -127,20 +135,7 @@ fun SloshBg() {
         yl.add(0.775f)
         val nc = xl.size
         val nr = yl.size
-        val w = FloatArray(nc * nr * NB)
-        for (j in 0 until nr) for (i in 0 until nc) {
-            val bx = xl[i] * bw0
-            val by = yl[j] * bh0
-            if (yl[j] < 0.56f) continue
-            for (k in 0 until NB) {
-                val m = if (ptInPoly(bx, by, ICE[k])) 1f else {
-                    val dd = distPoly(bx, by, ICE[k])
-                    val f = (1f - dd / 34f).coerceIn(0f, 1f)
-                    f * f * (3f - 2f * f)
-                }
-                w[(j * nc + i) * NB + k] = m
-            }
-        }
+        val w = FloatArray(0)
         val ind = IntArray((nr - 1) * (nc - 1) * 6)
         var q = 0
         for (j in 0 until nr - 1) for (i in 0 until nc - 1) {
@@ -192,10 +187,10 @@ fun SloshBg() {
                 s.t += dt
                 val kx = kick[0]; val ky = kick[1]
                 kick[0] = 0f; kick[1] = 0f
-                val tn = (-tiltX[0] / 9.81f * 0.8f).coerceIn(-1.1f, 1.1f)
+                val tn = (-tiltX[0] / 9.81f).coerceIn(-1.2f, 1.2f)
                 // superficie del liquido (ondas suaves que corren por el vaso)
                 s.lv += ky * 14f
-                for (i in 0 until HN) s.hv[i] += -kx * 38f * ((i.toFloat() / (HN - 1)) - 0.5f) * 2f
+                for (i in 0 until HN) s.hv[i] += -kx * 48f * ((i.toFloat() / (HN - 1)) - 0.5f) * 2f
                 val sub = 2
                 val dtt = dt / sub
                 for (q in 0 until sub) {
@@ -254,10 +249,10 @@ fun SloshBg() {
                 // rebosa por el borde: un chorro continuo que cae por fuera del vaso
                 val crestR = -s.h[HN - 2]
                 val crestL = -s.h[1]
-                val thr = 285f
+                val thr = 165f
                 for (side in 0..1) {
                     val crest = if (side == 1) crestR else crestL
-                    val target = if (crest > thr && s.lost < 38f) ((crest - thr) / 45f).coerceIn(0.3f, 1f) else 0f
+                    val target = if (crest > thr && s.lost < 38f) ((crest - thr) / 40f).coerceIn(0.3f, 1f) else 0f
                     s.inten[side] += (target - s.inten[side]) * min(1f, dt * 6f)
                     if (s.inten[side] > 0.06f) {
                         s.head[side] = min(1f, s.head[side] + dt * 2.6f)
@@ -308,7 +303,7 @@ fun SloshBg() {
             painter = painterResource(R.drawable.bg_mesa), contentDescription = null,
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
         )
-        if (!Perf.low) Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
             @Suppress("UNUSED_EXPRESSION") tick
             val s = sim
             val bw = bw0
@@ -345,36 +340,17 @@ fun SloshBg() {
                     val f = p - i0
                     val f2 = f * f * (3f - 2f * f)
                     val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
-                    val dsrf = s.lvl + s.lost + hI
+                    // el liquido que sube se acelera hacia el borde del vaso
+                    val hB = if (hI < 0f) max(-345f, hI * (1f + (-hI) / 200f)) else hI
+                    val dsrf = s.lvl + s.lost + hB
                     val wyUse = if (dsrf > 0f && fy < Y0) {
                         // al bajar el liquido no se arrastra el borde del vaso
                         val k3 = ((fy - 0.43f) / 0.05f).coerceIn(0f, 1f)
                         k3 * k3 * (3f - 2f * k3)
                     } else wy
-                    var dy = dsrf * u0 * wyUse
-                    // el liquido que sube no arrastra la imagen del hielo (solo estira el liquido liso)
-                    if (by - dy > 0.565f * bh) dy = by - 0.565f * bh
+                    val dy = dsrf * u0 * wyUse
                     var dx = 0f
-                    val base = (j * nc + i) * NB
-                    var m = 0f
-                    for (kk in 0 until NB) m += grid.wgt[base + kk]
-                    if (m > 0.001f) {
-                        val norm = if (m > 1f) 1f / m else 1f
-                        var rx = 0f; var ry = 0f
-                        var wsum = 0f
-                        for (kk in 0 until NB) {
-                            val w = grid.wgt[base + kk] * norm
-                            if (w <= 0f) continue
-                            val qx = bx - grid.cx[kk]
-                            val qy = by - grid.cy[kk]
-                            val tx = s.ix[kk] * u0 + (cosK[kk] - 1f) * qx - sinK[kk] * qy
-                            val ty = s.iy[kk] * u0 + sinK[kk] * qx + (cosK[kk] - 1f) * qy
-                            rx += w * tx; ry += w * ty; wsum += w
-                        }
-                        val wl = 1f - wsum
-                        dy = dy * wl + ry
-                        dx = rx
-                    }
+                    val dx = 0f
                     pos.add(Offset(ox + bx * sc, oy + by * sc))
                     tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), (by - dy).coerceIn(0f, bh - 1f)))
                     colr.add(Color.White)
@@ -387,13 +363,27 @@ fun SloshBg() {
                 lineTo(px(0.938f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
             }
             clipPath(clip) {
-                drawIntoCanvas { cv ->
+              if (!Perf.low) drawIntoCanvas { cv ->
                     cv.drawVertices(
                         androidx.compose.ui.graphics.Vertices(
                             androidx.compose.ui.graphics.VertexMode.Triangles, pos, tex, colr, idxList,
                         ),
                         androidx.compose.ui.graphics.BlendMode.Modulate, shaderPaint,
                     )
+                }
+            }
+            // hielos: piezas rigidas (imagenes aparte) que se mueven solas
+            clipPath(clip) {
+                for (k in 0 until NB) {
+                    val sp = iceBmp[k]
+                    withTransform({
+                        translate(ox, oy)
+                        scale(sc, sc, Offset.Zero)
+                        translate(s.ix[k] * u0, s.iy[k] * u0)
+                        rotate(s.ir[k], Offset(grid.cx[k], grid.cy[k]))
+                    }) {
+                        drawImage(sp, Offset(ICE_X[k], ICE_Y[k]))
+                    }
                 }
             }
             // chorros que rebosan por el borde y bajan por fuera del vaso
