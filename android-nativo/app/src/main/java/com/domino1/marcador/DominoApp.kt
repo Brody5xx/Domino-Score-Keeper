@@ -670,7 +670,6 @@ private fun PlayerCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryRow(
     num: Int,
@@ -697,52 +696,53 @@ private fun EntryRow(
     ) {
         Column(Modifier.fillMaxWidth().then(if (rowTag != null) Modifier.tutTag(rowTag) else Modifier)) {
             HorizontalDivider(color = color.copy(alpha = 0.18f))
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$num", color = C.muted, fontSize = 11.sp, modifier = Modifier.width(16.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("$num", color = C.muted, fontSize = 10.sp, modifier = Modifier.width(14.dp))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "+${e.points}", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                        textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
+                        modifier = Modifier.alpha(if (e.deleted) 0.5f else 1f),
+                    )
+                    if (e.by.isNotBlank()) {
+                        Spacer(Modifier.width(5.dp))
                         Text(
-                            "+${e.points}", color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                            textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
-                            modifier = Modifier.alpha(if (e.deleted) 0.5f else 1f),
+                            e.by, color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).alpha(if (e.deleted) 0.5f else 1f),
                         )
-                        if (e.by.isNotBlank()) {
-                            Text(
-                                e.by, color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                                modifier = Modifier.alpha(if (e.deleted) 0.5f else 1f).align(Alignment.CenterVertically),
-                            )
-                        }
-                    }
-                    val hasBadges = e.extra || e.tie || e.points == 0 || e.edited || (e.recovered && !e.deleted)
-                    if (hasBadges) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (e.extra) Badge(t.extraLabel, C.primary)
-                            if (e.tie || e.points == 0) Badge(t.tieLabel, Color(0xFFF59E0B))
-                            if (e.edited) {
-                                Row(
-                                    Modifier.then(if (eyeTag != null) Modifier.tutTag(eyeTag) else Modifier)
-                                        .clip(RoundedCornerShape(6.dp)).background(C.primary.copy(alpha = 0.16f))
-                                        .hClickable { open = !open }.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(if (open) Fi.Eye else Fi.EyeOff, null, tint = C.primary, modifier = Modifier.size(11.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(t.edited, color = C.primary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                            if (e.recovered && !e.deleted) Badge(t.recovered, C.primary)
-                        }
                     }
                 }
-                Box(Modifier.size(30.dp).hClickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).hClickable(onClick = onEdit), contentAlignment = Alignment.Center) {
                     Icon(Fi.Edit2, null, tint = C.muted, modifier = Modifier.size(15.dp))
                 }
-                Box(Modifier.size(30.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
                     Icon(
                         if (e.deleted) Fi.RotateCcw else Fi.Trash2, null,
                         tint = if (e.deleted) C.muted else C.destructive, modifier = Modifier.size(15.dp),
                     )
                 }
+            }
+            val showRecovered = e.recovered && !e.deleted
+            if (e.extra || e.tie || e.points == 0 || e.edited) {
+                Row(Modifier.padding(start = 14.dp, top = 2.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (e.extra) Badge(t.extraLabel, C.primary)
+                    if (e.tie || e.points == 0) Badge(t.tieLabel, Color(0xFFF59E0B))
+                    if (e.edited) {
+                        Row(
+                            Modifier.then(if (eyeTag != null) Modifier.tutTag(eyeTag) else Modifier)
+                                .clip(RoundedCornerShape(4.dp)).background(C.primary.copy(alpha = 0.18f))
+                                .hClickable { open = !open }.padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(if (open) Fi.Eye else Fi.EyeOff, null, tint = C.primary, modifier = Modifier.size(10.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text(t.edited, color = C.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+            if (showRecovered) {
+                Row(Modifier.padding(start = 14.dp, top = 2.dp, bottom = 3.dp)) { Badge(t.recovered, C.primary) }
             }
             androidx.compose.animation.AnimatedVisibility(
                 visible = open && e.history.isNotEmpty(),
@@ -751,8 +751,8 @@ private fun EntryRow(
             ) {
                 Text(
                     e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
-                    color = C.muted, fontSize = 12.sp,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
+                    color = C.muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 14.dp, bottom = 5.dp),
                 )
             }
         }
@@ -762,9 +762,9 @@ private fun EntryRow(
 @Composable
 private fun Badge(text: String, color: Color) {
     Box(
-        Modifier.clip(RoundedCornerShape(5.dp)).background(color.copy(alpha = 0.18f))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    ) { Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+        Modifier.clip(RoundedCornerShape(4.dp)).background(color.copy(alpha = 0.18f))
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+    ) { Text(text, color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
 }
 
 // ─────────────────── Ventanas ───────────────────
