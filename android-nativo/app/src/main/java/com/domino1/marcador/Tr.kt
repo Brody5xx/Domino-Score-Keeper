@@ -34,6 +34,7 @@ val TR: Map<String, Array<String>> = mapOf(
     "10 partidas" to arrayOf("10 partidas", "10 parties", "10 partite"),
     "50 partidas" to arrayOf("50 partidas", "50 parties", "50 partite"),
     "Mesa" to arrayOf("Mesa", "Table", "Tavolo"),
+    "Ron y hielo" to arrayOf("Ron e gelo", "Rhum et glace", "Rum e ghiaccio"),
     "Jugadores guardados" to arrayOf("Jogadores salvos", "Joueurs enregistrés", "Giocatori salvati"),
     "Los nombres que escribas se guardan aquí para usarlos otra vez." to arrayOf("Os nomes que você escrever são salvos aqui para usar de novo.", "Les noms que tu écris sont enregistrés ici pour les réutiliser.", "I nomi che scrivi vengono salvati qui per riutilizzarli."),
     "Toca para elegir · mantén presionado para quitar" to arrayOf("Toque para escolher · segure para remover", "Touche pour choisir · maintiens pour retirer", "Tocca per scegliere · tieni premuto per rimuovere"),
