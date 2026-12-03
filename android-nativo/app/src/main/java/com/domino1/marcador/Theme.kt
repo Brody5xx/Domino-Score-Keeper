@@ -158,6 +158,7 @@ private fun VideoBg(path: String) {
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val holder = androidx.compose.runtime.remember(path) { arrayOfNulls<android.media.MediaPlayer>(1) }
     val vsize = androidx.compose.runtime.remember(path) { intArrayOf(0, 0) }
+    val fixed = androidx.compose.runtime.remember(path) { booleanArrayOf(false) }
     androidx.compose.runtime.DisposableEffect(lifecycle, path) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             try {
@@ -188,12 +189,25 @@ private fun VideoBg(path: String) {
             tv.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                     try {
+                        try {
+                            val r = android.media.MediaMetadataRetriever()
+                            r.setDataSource(path)
+                            val rw = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                            val rh = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                            val rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                            r.release()
+                            if (rw > 0 && rh > 0) {
+                                if (rot == 90 || rot == 270) { vsize[0] = rh; vsize[1] = rw } else { vsize[0] = rw; vsize[1] = rh }
+                                fixed[0] = true
+                                crop()
+                            }
+                        } catch (_: Throwable) {}
                         val mp = android.media.MediaPlayer()
                         mp.setDataSource(path)
                         mp.setSurface(android.view.Surface(st))
                         mp.isLooping = true
                         mp.setVolume(0f, 0f)
-                        mp.setOnVideoSizeChangedListener { _, vw, vh -> vsize[0] = vw; vsize[1] = vh; crop() }
+                        mp.setOnVideoSizeChangedListener { _, vw, vh -> if (!fixed[0]) { vsize[0] = vw; vsize[1] = vh }; crop() }
                         mp.setOnPreparedListener { it.start() }
                         mp.setOnErrorListener { _, _, _ -> true }
                         mp.prepareAsync()
