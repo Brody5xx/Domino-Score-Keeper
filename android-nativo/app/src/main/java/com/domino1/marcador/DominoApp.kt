@@ -1100,6 +1100,43 @@ private fun PlayerCard(
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), Color(0xB3000000))))
             .border(if (leading) 2.dp else 1.5.dp, if (leading) glowColor.copy(alpha = 0.55f + 0.3f * leadA) else color.copy(alpha = 0.85f), shape)
             .drawWithContent {
+                if (liftF > 0.01f) {
+                    val lx = size.width / 2f
+                    val pulse = 0.7f + 0.3f * leadA
+                    val len = size.height * 0.6f
+                    val sway = kotlin.math.sin(fall * 6.2831855f * 3f) * size.width * 0.025f
+                    val cone = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(lx - 7f, 0f); lineTo(lx + 7f, 0f)
+                        lineTo(lx + sway + size.width * 0.40f, len); lineTo(lx + sway - size.width * 0.40f, len); close()
+                    }
+                    drawPath(
+                        cone,
+                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(glowColor.copy(alpha = 0.26f * pulse * liftF), glowColor.copy(alpha = 0.08f * pulse * liftF), Color.Transparent),
+                            startY = 0f, endY = len,
+                        ),
+                    )
+                    for (k in -2..2) {
+                        val sw2 = kotlin.math.sin(fall * 6.2831855f * 2f + k) * size.width * 0.03f
+                        val ray = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(lx - 2f, 0f); lineTo(lx + 2f, 0f)
+                            lineTo(lx + sw2 + k * size.width * 0.17f + 10f, len * 0.9f); lineTo(lx + sw2 + k * size.width * 0.17f - 10f, len * 0.9f); close()
+                        }
+                        drawPath(
+                            ray,
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(glowColor.copy(alpha = 0.16f * pulse * liftF), Color.Transparent), startY = 0f, endY = len * 0.9f,
+                            ),
+                        )
+                    }
+                    drawCircle(
+                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(glowColor.copy(alpha = 0.55f * pulse * liftF), Color.Transparent), center = Offset(lx, 0f), radius = size.width * 0.16f,
+                        ),
+                        radius = size.width * 0.16f, center = Offset(lx, 0f),
+                    )
+                    drawOval(glowColor.copy(alpha = 0.9f * liftF), Offset(lx - 15f, 1f), androidx.compose.ui.geometry.Size(30f, 5f))
+                }
                 drawContent()
                 if (liftF > 0.01f) {
                     val gold = Color(0xFFFFD54A)
