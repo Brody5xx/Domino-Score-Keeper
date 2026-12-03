@@ -170,8 +170,13 @@ fun SloshBg() {
                 val dys = (s.lvl + tn * (fx - 0.5f) * 1080f + ripple) * u0
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
                 val wy = if (fy < Y0) 1f else Math.pow(k.toDouble(), 1.2).toFloat()
-                val dy = dys * wy
-                val dx = s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) + s.amp * u0 * 0.25f * sin((fy * 40f - s.phase * 1.3f).toDouble()).toFloat() * wy
+                // cerca de las paredes del vidrio no se mueve nada (el vidrio queda quieto)
+                val el = ((fx - 0.165f) / 0.06f).coerceIn(0f, 1f)
+                val er = ((0.905f - fx) / 0.05f).coerceIn(0f, 1f)
+                val e0 = minOf(el, er)
+                val e = e0 * e0 * (3f - 2f * e0)
+                val dy = dys * wy * (0.25f + 0.75f * e)
+                val dx = (s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) + s.amp * u0 * 0.25f * sin((fy * 40f - s.phase * 1.3f).toDouble()).toFloat() * wy) * e
                 return Pair(dx, dy)
             }
             val xs = ArrayList<Float>()
