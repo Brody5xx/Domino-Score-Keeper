@@ -49,7 +49,11 @@ private class SloshSim {
     var t = 0f
     var side = 1f
     var cool = 0f
+    val h = FloatArray(HN)   // altura de la superficie (campo de ondas)
+    val hv = FloatArray(HN)
 }
+
+private const val HN = 40
 
 /** Fondo del vaso: el liquido se mueve dentro del vaso (el vidrio queda quieto) y si lo sacudes mucho se derrama un poco. */
 @Composable
@@ -96,22 +100,35 @@ fun SloshBg() {
                 s.t += dt
                 val kx = kick[0]; val ky = kick[1]
                 kick[0] = 0f; kick[1] = 0f
-                val target = (-tiltX[0] / 9.81f * 16f).coerceIn(-11f, 11f) + sin(s.t * 0.7f) * 0.4f
-                s.av += -kx * 6f
+                val tn = kotlin.math.tan(Math.toRadians((-tiltX[0] / 9.81f * 16f).coerceIn(-11f, 11f).toDouble())).toFloat()
                 s.lv += ky * 14f
                 s.xv += -kx * 20f
-                s.ampv += abs(kx) * 11f + abs(ky) * 6f
-                s.av += (-12f * (s.ang - target) - 2.8f * s.av) * dt
-                s.ang = (s.ang + s.av * dt).coerceIn(-15f, 15f)
+                for (i in 0 until HN) s.hv[i] += -kx * 38f * ((i.toFloat() / (HN - 1)) - 0.5f) * 2f
+                val sub = 2
+                val dtt = dt / sub
+                for (q in 0 until sub) {
+                    var mean = 0f
+                    for (i in 0 until HN) {
+                        val l = s.h[if (i == 0) 0 else i - 1]
+                        val r = s.h[if (i == HN - 1) HN - 1 else i + 1]
+                        val tg = tn * ((i.toFloat() / (HN - 1)) - 0.5f) * 800f
+                        s.hv[i] += (110f * (l + r - 2f * s.h[i]) - 5f * (s.h[i] - tg) - 2.4f * s.hv[i]) * dtt
+                    }
+                    for (i in 0 until HN) {
+                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-62f, 62f)
+                        mean += s.h[i] - tn * ((i.toFloat() / (HN - 1)) - 0.5f) * 800f
+                    }
+                    mean /= HN
+                    for (i in 0 until HN) s.h[i] -= mean * 0.5f
+                }
                 s.lv += (-10f * s.lvl - 2.4f * s.lv) * dt
-                s.lvl = (s.lvl + s.lv * dt).coerceIn(-22f, 22f)
+                s.lvl = (s.lvl + s.lv * dt).coerceIn(-18f, 18f)
                 s.xv += (-9f * s.tx - 2.4f * s.xv) * dt
-                s.tx = (s.tx + s.xv * dt).coerceIn(-34f, 34f)
-                s.ampv += (-8f * s.amp - 2.0f * s.ampv) * dt
-                s.amp = (s.amp + s.ampv * dt).coerceIn(-26f, 26f)
-                s.phase += dt * 3.2f
+                s.tx = (s.tx + s.xv * dt).coerceIn(-30f, 30f)
+                var mh = 0f
+                for (i in 0 until HN) mh = max(mh, abs(s.hv[i]))
                 // derrame cuando se sacude fuerte
-                val energy = abs(s.av) * 1.6f + abs(s.amp) + abs(s.lv) * 0.5f
+                val energy = mh / 3f + abs(s.lv) * 0.5f
                 s.cool -= dt
                 if (energy > 70f && s.cool <= 0f) {
                     s.cool = 0.07f
@@ -164,28 +181,30 @@ fun SloshBg() {
             val Y0 = 0.505f
             val YB = 0.768f
             val u0 = bw / 1080f
-            val tn = kotlin.math.tan(Math.toRadians(s.ang.toDouble())).toFloat()
             fun dispAt(fx: Float, fy: Float): Pair<Float, Float> {
-                val ripple = s.amp * sin(((fx - 0.5f) * 14f + s.phase + fy * 6f).toDouble()).toFloat() * (1f - abs(fx - 0.5f) * 0.8f)
-                val dys = (s.lvl + tn * (fx - 0.5f) * 1080f + ripple) * u0
+                val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
+                val i0 = p.toInt().coerceAtMost(HN - 2)
+                val f = p - i0
+                val f2 = f * f * (3f - 2f * f)
+                val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
+                val dys = (s.lvl + hI) * u0
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
-                val wy = if (fy < Y0) 1f else Math.pow(k.toDouble(), 1.2).toFloat()
-                // cerca de las paredes del vidrio no se mueve nada (el vidrio queda quieto)
+                val wy = if (fy < Y0) 1f else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
                 val el = ((fx - 0.165f) / 0.06f).coerceIn(0f, 1f)
                 val er = ((0.905f - fx) / 0.05f).coerceIn(0f, 1f)
                 val e0 = minOf(el, er)
                 val e = e0 * e0 * (3f - 2f * e0)
                 val dy = dys * wy * (0.25f + 0.75f * e)
-                val dx = (s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) + s.amp * u0 * 0.25f * sin((fy * 40f - s.phase * 1.3f).toDouble()).toFloat() * wy) * e
+                val dx = s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) * e
                 return Pair(dx, dy)
             }
             val xs = ArrayList<Float>()
-            val cols = 22
+            val cols = 44
             for (i in 0..cols) xs.add(0.105f + (0.935f - 0.105f) * i / cols)
             val ys = ArrayList<Float>()
             var yv = 0.44f
             while (yv < 0.485f) { ys.add(yv); yv += 0.015f }
-            while (yv < 0.55f) { ys.add(yv); yv += 0.006f }
+            while (yv < 0.56f) { ys.add(yv); yv += 0.004f }
             while (yv < 0.775f) { ys.add(yv); yv += 0.02f }
             ys.add(0.775f)
             val pos = ArrayList<Offset>(xs.size * ys.size)
