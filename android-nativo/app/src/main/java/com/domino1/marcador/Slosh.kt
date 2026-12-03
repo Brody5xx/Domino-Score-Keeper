@@ -71,6 +71,7 @@ private class SloshSim {
     val d = FloatArray(6 * 30)
     var puddle = 0f
     var flow = 0f
+    var pcx = 0.5f
 }
 
 private fun ptInPoly(x: Float, y: Float, p: FloatArray): Boolean {
@@ -187,7 +188,7 @@ fun SloshBg() {
                 s.t += dt
                 val kx = kick[0]; val ky = kick[1]
                 kick[0] = 0f; kick[1] = 0f
-                val tn = (-tiltX[0] / 9.81f).coerceIn(-1.2f, 1.2f)
+                val tn = (tiltX[0] / 9.81f).coerceIn(-1.2f, 1.2f)
                 // superficie del liquido (ondas suaves que corren por el vaso)
                 s.lv += ky * 14f
                 for (i in 0 until HN) s.hv[i] += -kx * 48f * ((i.toFloat() / (HN - 1)) - 0.5f) * 2f
@@ -202,7 +203,7 @@ fun SloshBg() {
                         s.hv[i] += (110f * (l + r - 2f * s.h[i]) - 5f * (s.h[i] - tg) - 2.4f * s.hv[i]) * dtt
                     }
                     for (i in 0 until HN) {
-                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-330f, 330f)
+                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-300f, 300f)
                         mean += s.h[i] - tn * ((i.toFloat() / (HN - 1)) - 0.5f) * 800f
                     }
                     mean /= HN
@@ -215,12 +216,12 @@ fun SloshBg() {
                 for (k in 0 until NB) {
                     val hx = (grid.cx[k] / bw0 - 0.165f) / (0.905f - 0.165f)
                     val hi = (hx.coerceIn(0f, 1f) * (HN - 1)).toInt().coerceIn(0, HN - 1)
-                    val tgx = (tw * (70f + 10f * k)).coerceIn(-28f, 28f) + sin(s.t * (0.38f + 0.11f * k) + k * 1.9f) * 8f
+                    val tgx = (-tw * (70f + 10f * k)).coerceIn(-28f, 28f) + sin(s.t * (0.38f + 0.11f * k) + k * 1.9f) * 8f
                     val tgy = sin(s.t * 0.9f + k * 2.1f) * 7f - s.h[hi] * 0.22f
-                    val tgr = sin(s.t * 0.6f + k * 1.7f) * 3f - tw * 6f
-                    s.ixv[k] += -kx * (15f - 2f * k)
+                    val tgr = sin(s.t * 0.6f + k * 1.7f) * 3f + tw * 6f
+                    s.ixv[k] += kx * (15f - 2f * k)
                     s.iyv[k] += ky * 9f
-                    s.irv[k] += -kx * 3f
+                    s.irv[k] += kx * 3f
                     if (Random.nextFloat() < dt * 0.3f) { s.ixv[k] += (Random.nextFloat() - 0.5f) * 60f; s.irv[k] += (Random.nextFloat() - 0.5f) * 16f }
                     s.ixv[k] += (-7f * (s.ix[k] - tgx) - 2.0f * s.ixv[k]) * dt
                     s.iyv[k] += (-8f * (s.iy[k] - tgy) - 2.2f * s.iyv[k]) * dt
@@ -249,7 +250,7 @@ fun SloshBg() {
                 // rebosa por el borde: un chorro continuo que cae por fuera del vaso
                 val crestR = -s.h[HN - 2]
                 val crestL = -s.h[1]
-                val thr = 165f
+                val thr = 135f
                 for (side in 0..1) {
                     val crest = if (side == 1) crestR else crestL
                     val target = if (crest > thr && s.lost < 38f) ((crest - thr) / 40f).coerceIn(0.3f, 1f) else 0f
@@ -261,6 +262,7 @@ fun SloshBg() {
                         if (s.head[side] >= 1f) {
                             s.flow = min(1f, s.flow + dt * 2f)
                             s.puddle = min(1f, s.puddle + dt * 0.10f * s.inten[side])
+                            s.pcx += ((if (side == 1) 0.70f else 0.30f) - s.pcx) * min(1f, dt * 1.5f)
                             if (Random.nextFloat() < dt * 22f * s.inten[side]) {
                                 for (i in 0 until 30) {
                                     val o = i * 6
@@ -329,8 +331,8 @@ fun SloshBg() {
                 val by = fy * bh
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
                 val wy = if (fy < Y0) {
-                    val k2 = ((fy - 0.37f) / 0.03f).coerceIn(0f, 1f)
-                    if (fy >= 0.40f) 1f else k2 * k2 * (3f - 2f * k2)
+                    val k2 = ((fy - 0.345f) / 0.02f).coerceIn(0f, 1f)
+                    if (fy >= 0.365f) 1f else k2 * k2 * (3f - 2f * k2)
                 } else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
                 for (i in 0 until nc) {
                     val fx = grid.xs[i]
@@ -341,7 +343,7 @@ fun SloshBg() {
                     val f2 = f * f * (3f - 2f * f)
                     val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
                     // el liquido que sube se acelera hacia el borde del vaso
-                    val hB = if (hI < 0f) max(-345f, hI * (1f + (-hI) / 200f)) else hI
+                    val hB = if (hI < 0f) max(-395f, hI * (1f + (-hI) / 160f)) else hI
                     val dsrf = s.lvl + s.lost + hB
                     val wyUse = if (dsrf > 0f && fy < Y0) {
                         // al bajar el liquido no se arrastra el borde del vaso
@@ -385,31 +387,55 @@ fun SloshBg() {
                     }
                 }
             }
-            // chorros que rebosan por el borde y bajan por fuera del vaso
+            // chorros que rebosan por el borde y bajan por fuera del vaso (lamina de liquido brillante)
             for (side in 0..1) {
                 if (s.head[side] <= s.tail[side]) continue
                 val dirv = if (side == 1) 1f else -1f
-                val xr = if (side == 1) 0.958f else 0.068f
+                val xr = if (side == 1) 0.952f else 0.078f
+                val xo = if (side == 1) 0.978f else 0.044f
                 val path = Path().apply {
-                    moveTo(px(xr), py(0.338f))
-                    cubicTo(px(xr + dirv * 0.012f), py(0.332f), px(xr + dirv * 0.028f), py(0.345f), px(xr + dirv * 0.032f), py(0.385f))
-                    lineTo(px(xr + dirv * 0.034f), py(0.80f))
+                    moveTo(px(xr - dirv * 0.012f), py(0.352f))
+                    cubicTo(px(xr), py(0.334f), px(xo - dirv * 0.004f), py(0.336f), px(xo), py(0.40f))
+                    lineTo(px(xo), py(0.80f))
                 }
                 val pm = PathMeasure()
                 pm.setPath(path, false)
                 val len = pm.length
-                val seg = Path()
-                pm.getSegment(len * s.tail[side], len * s.head[side], seg, true)
-                val wI = s.inten[side].coerceAtLeast(0.15f)
-                drawPath(seg, Color(0xFF8A430F).copy(alpha = 0.95f), style = Stroke(width = (4f + 8f * wI) * u, cap = StrokeCap.Round))
-                drawPath(seg, Color(0xFFC77A2B).copy(alpha = 0.95f), style = Stroke(width = (2.5f + 5f * wI) * u, cap = StrokeCap.Round))
-                val ph = (s.t * 2.2f) % 1f
-                drawPath(seg, Color(0xFFFFE2B0).copy(alpha = 0.75f), style = Stroke(
-                    width = (1.2f + 1.5f * wI) * u, cap = StrokeCap.Round,
-                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(34f * u, 46f * u), ph * 80f * u),
-                ))
-                // gota en el borde del vaso
-                drawCircle(Color(0xFFC77A2B).copy(alpha = 0.9f), (3f + 4f * wI) * u, Offset(px(xr), py(0.338f)))
+                val d0 = len * s.tail[side]
+                val d1 = len * s.head[side]
+                val wI = s.inten[side].coerceAtLeast(0.2f)
+                val n = 34
+                fun ribbon(wf: Float, shift: Float, col: Color) {
+                    val lp = ArrayList<Offset>(n + 1)
+                    val rp = ArrayList<Offset>(n + 1)
+                    for (q in 0..n) {
+                        val uu = q.toFloat() / n
+                        val dd = d0 + (d1 - d0) * uu
+                        val pp = pm.getPosition(dd)
+                        val tg = pm.getTangent(dd)
+                        val nx = -tg.y; val ny = tg.x
+                        val wob = 1f + 0.16f * sin(uu * 13f - s.t * 11f + shift) + 0.08f * sin(uu * 29f - s.t * 17f)
+                        var wd = (5f + 17f * wI) * u * wf * wob
+                        if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
+                        if (uu < 0.06f) wd *= 0.6f + 6.6f * uu
+                        lp.add(Offset(pp.x + nx * wd / 2f, pp.y + ny * wd / 2f))
+                        rp.add(Offset(pp.x - nx * wd / 2f, pp.y - ny * wd / 2f))
+                    }
+                    val poly = Path()
+                    poly.moveTo(lp[0].x, lp[0].y)
+                    for (q in 1..n) poly.lineTo(lp[q].x, lp[q].y)
+                    for (q in n downTo 0) poly.lineTo(rp[q].x, rp[q].y)
+                    poly.close()
+                    drawPath(poly, col)
+                }
+                ribbon(1.0f, 0f, Color(0xFF6B3009).copy(alpha = 0.92f))
+                ribbon(0.72f, 1.3f, Color(0xFFB5601A).copy(alpha = 0.95f))
+                ribbon(0.40f, 2.1f, Color(0xFFE39A3C).copy(alpha = 0.95f))
+                ribbon(0.14f, 3.0f, Color(0xFFFFE9C2).copy(alpha = 0.85f))
+                // bulto de liquido en el labio del vaso
+                val lipC = Offset(px(xr), py(0.337f))
+                drawOval(Color(0xFFB5601A).copy(alpha = 0.95f), Offset(lipC.x - (6f + 8f * wI) * u, lipC.y - (3f + 4f * wI) * u), androidx.compose.ui.geometry.Size((12f + 16f * wI) * u, (7f + 8f * wI) * u))
+                drawOval(Color(0xFFFFE9C2).copy(alpha = 0.7f), Offset(lipC.x - (3f + 3f * wI) * u, lipC.y - (2f + 2f * wI) * u), androidx.compose.ui.geometry.Size((5f + 5f * wI) * u, (2f + 2f * wI) * u))
             }
             // salpicaduras al caer en la mesa
             for (i in 0 until 30) {
@@ -425,7 +451,7 @@ fun SloshBg() {
             // charco en la mesa
             if (s.puddle > 0.01f) {
                 val pd = s.puddle.coerceAtMost(1f)
-                val cxp = px(0.5f)
+                val cxp = px(s.pcx)
                 val cyp = py(0.808f)
                 val wp = (0.45f + 0.55f * pd) * bw * sc
                 val hp = (0.010f + 0.016f * pd) * bh * sc
