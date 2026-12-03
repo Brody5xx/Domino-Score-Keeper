@@ -212,8 +212,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             // ── Barra de arriba: metas ──
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom,
             ) {
                 if (tournamentOn) {
                     Icon(Fi.Trophy, null, tint = C.primary, modifier = Modifier.size(22.dp))
@@ -225,22 +225,23 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     TargetChip(if (isCustom) s.target.toString() else "...", isCustom, Modifier.tutTag("chipCustom")) { showCustom = true }
                 }
                 Spacer(Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t["tournamentShort"], color = if (tournamentOn) C.primary else C.muted, fontSize = 10.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, style = TinyStyle)
                     Box(
-                        Modifier.tutTag("trophy").size(46.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (tournamentOn) C.primary.copy(alpha = 0.18f) else C.card)
-                            .border(1.dp, if (tournamentOn) C.primary else C.border, RoundedCornerShape(12.dp))
+                        Modifier.tutTag("trophy").size(38.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (tournamentOn) C.primary.copy(alpha = 0.10f) else C.card)
+                            .border(1.dp, if (tournamentOn) C.primary else C.border, RoundedCornerShape(10.dp))
                             .hClickable { tvm.setActive(!ts.active) },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Fi.Trophy, null, tint = if (tournamentOn) C.primary else C.muted, modifier = Modifier.size(20.dp)) }
+                    ) { Icon(Fi.Trophy, null, tint = if (tournamentOn) C.primary else C.muted, modifier = Modifier.size(18.dp)) }
                 }
+                Spacer(Modifier.width(2.dp))
                 Box(
-                    Modifier.tutTag("settings").size(46.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
-                        .border(1.dp, C.border, RoundedCornerShape(12.dp))
+                    Modifier.tutTag("settings").size(38.dp).clip(RoundedCornerShape(10.dp)).background(C.card)
+                        .border(1.dp, C.border, RoundedCornerShape(10.dp))
                         .hClickable { showSettings = true },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Fi.Settings, null, tint = C.muted, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Fi.Settings, null, tint = C.muted, modifier = Modifier.size(20.dp)) }
             }
 
             if (tournamentOn) {
@@ -514,18 +515,18 @@ private fun PairRow(a: Player?, b: Player?, card: @Composable (Player, Modifier)
 
 @Composable
 private fun TargetChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(20.dp)
     val color = if (selected) C.primary else Color(0xFF9A9AAA)
     Box(
-        modifier.height(48.dp)
+        modifier.height(38.dp)
             .clip(shape)
-            .background(if (selected) C.primary.copy(alpha = 0.18f) else Color.Transparent)
-            .border(2.dp, color, shape)
+            .background(if (selected) C.primary.copy(alpha = 0.15f) else Color.Transparent)
+            .border(1.5.dp, color, shape)
             .hClickable(onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (selected) C.primary else C.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (selected) C.primary else Color(0xFF9A9AAA), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
