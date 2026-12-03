@@ -153,6 +153,28 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
         }
     }
 
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(vm.exportJson().toByteArray()) }; true } catch (_: Throwable) { false }
+                }
+                android.widget.Toast.makeText(ctx, if (ok) tx(s.lang, "Copia guardada", "Backup saved") else tx(s.lang, "No se pudo guardar", "Could not save"), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    try { ctx.contentResolver.openInputStream(uri)?.use { String(it.readBytes()) } } catch (_: Throwable) { null }
+                }
+                val ok = text != null && vm.importJson(text)
+                android.widget.Toast.makeText(ctx, if (ok) tx(s.lang, "Copia restaurada", "Backup restored") else tx(s.lang, "Ese archivo no sirve", "Invalid file"), android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -309,6 +331,32 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                             SettingChip(t["bgFitFit"], s.bgFit == "fit") { vm.setBgFit("fit") }
                             if (isVid) SettingChip(t["bgFitRotate"], s.bgFit == "rotate") { vm.setBgFit("rotate") }
                         }
+                    }
+                }
+                Section(tx(s.lang, "Tema de color", "Color theme")) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "classic" to tx(s.lang, "Clásico", "Classic"), "amoled" to "AMOLED", "midnight" to tx(s.lang, "Medianoche", "Midnight"),
+                            "neon" to tx(s.lang, "Neón", "Neon"), "forest" to tx(s.lang, "Bosque", "Forest"), "sunset" to tx(s.lang, "Atardecer", "Sunset"),
+                        ).forEach { (id, label) -> SettingChip(label, s.colorTheme == id) { vm.setColorTheme(id) } }
+                    }
+                }
+                Section(tx(s.lang, "Voz", "Voice")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "Decir el marcador", "Announce score"), s.voiceOn) { vm.setVoice(true); Voice.speak(tx(s.lang, "Voz activada", "Voice on"), s.lang) }
+                        SettingChip(tx(s.lang, "Sin voz", "No voice"), !s.voiceOn) { vm.setVoice(false) }
+                    }
+                }
+                Section(tx(s.lang, "Cronómetro de partida", "Game timer")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "Mostrar", "Show"), s.timerOn) { vm.setTimer(true) }
+                        SettingChip(tx(s.lang, "Ocultar", "Hide"), !s.timerOn) { vm.setTimer(false) }
+                    }
+                }
+                Section(tx(s.lang, "Copia de seguridad", "Backup")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "Guardar copia", "Save backup"), false) { exporter.launch("domino1_copia.json") }
+                        SettingChip(tx(s.lang, "Restaurar copia", "Restore backup"), false) { importer.launch(arrayOf("*/*")) }
                     }
                 }
                 Section(t["playerCountTitle"]) {

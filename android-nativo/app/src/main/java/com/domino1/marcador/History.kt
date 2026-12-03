@@ -58,7 +58,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.sin
 
-private fun L(lang: String, es: String, en: String) = if (lang == "en" || lang == "fr") en else es
+private fun L(lang: String, es: String, en: String) = tx(lang, es, en)
 
 // ───────────── Estadisticas ─────────────
 
@@ -199,9 +199,23 @@ private fun GamesTab(s: GameState, t: Str, onDelete: (String) -> Unit) {
         }
         return
     }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val fmt = remember(s.lang) { SimpleDateFormat("EEE d MMM yyyy, h:mm a", Locale.getDefault()) }
     val ls = rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().scrollbar(ls), state = ls, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (s.entries.isNotEmpty()) item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.primary.copy(alpha = 0.15f)).border(1.dp, C.primary, RoundedCornerShape(14.dp))
+                    .hClickable {
+                        shareGameImage(ctx, PreviousGame("cur", System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas, if (s.timerStart > 0 && s.mesas == 0) System.currentTimeMillis() - s.timerStart else 0L), t, L(s.lang, "Partida en curso", "Current game"))
+                    }.padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(L(s.lang, "Compartir la partida actual", "Share current game"), color = C.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        }
         items(s.previousGames, key = { it.id }) { g ->
             GameCard(g, s.lang, t, fmt, { onDelete(g.id) }, Modifier.animateItem())
         }
@@ -226,9 +240,13 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
             Column(Modifier.weight(1f)) {
                 Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "anotaciones", "entries"),
+                    "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "anotaciones", "entries") + (if (g.durationMs > 0) "  ·  ⏱ " + formatDuration(g.durationMs) else ""),
                     color = C.muted, fontSize = 12.sp,
                 )
+            }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Box(Modifier.size(36.dp).hClickable { shareGameImage(ctx, g, t, L(lang, "Resultado de la partida", "Game result")) }, contentAlignment = Alignment.Center) {
+                Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(18.dp))
             }
             Box(Modifier.size(36.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
                 Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))

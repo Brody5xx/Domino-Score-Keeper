@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -23,15 +24,30 @@ import kotlin.math.sin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 
+class Palette(
+    val bg: Color, val card: Color, val surface: Color, val border: Color, val input: Color,
+    val primary: Color, val muted: Color = Color(0xFF888899),
+)
+
+val PALETTES: Map<String, Palette> = linkedMapOf(
+    "classic" to Palette(Color(0xFF0F0F14), Color(0xFF1C1C26), Color(0xFF16161E), Color(0xFF2A2A38), Color(0xFF2A2A38), Color(0xFF22C55E)),
+    "amoled" to Palette(Color(0xFF000000), Color(0xFF121212), Color(0xFF0A0A0A), Color(0xFF242424), Color(0xFF242424), Color(0xFF22C55E)),
+    "midnight" to Palette(Color(0xFF0A1020), Color(0xFF141C33), Color(0xFF0F1629), Color(0xFF232D4D), Color(0xFF232D4D), Color(0xFF38BDF8), Color(0xFF8892B0)),
+    "neon" to Palette(Color(0xFF0B0612), Color(0xFF1A1028), Color(0xFF140C20), Color(0xFF2E1B47), Color(0xFF2E1B47), Color(0xFFE879F9), Color(0xFF9A8AB0)),
+    "forest" to Palette(Color(0xFF08140D), Color(0xFF12251A), Color(0xFF0E1D14), Color(0xFF1E3A2A), Color(0xFF1E3A2A), Color(0xFF4ADE80), Color(0xFF7FA08C)),
+    "sunset" to Palette(Color(0xFF140A0A), Color(0xFF261414), Color(0xFF1D0F0F), Color(0xFF3F2222), Color(0xFF3F2222), Color(0xFFFB923C), Color(0xFFA08888)),
+)
+
 object C {
-    val bg = Color(0xFF0F0F14)
-    val card = Color(0xFF1C1C26)
-    val surface = Color(0xFF16161E)
+    var pal by androidx.compose.runtime.mutableStateOf(PALETTES.getValue("classic"))
+    val bg get() = pal.bg
+    val card get() = pal.card
+    val surface get() = pal.surface
     val fg = Color(0xFFFFFFFF)
-    val muted = Color(0xFF888899)
-    val border = Color(0xFF2A2A38)
-    val input = Color(0xFF2A2A38)
-    val primary = Color(0xFF22C55E)
+    val muted get() = pal.muted
+    val border get() = pal.border
+    val input get() = pal.input
+    val primary get() = pal.primary
     val destructive = Color(0xFFEF4444)
 }
 

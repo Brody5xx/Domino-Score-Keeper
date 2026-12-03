@@ -146,6 +146,15 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         }
         prevWinCount = winCount
     }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    var voiceSize by remember { mutableStateOf(s.entries.size) }
+    LaunchedEffect(s.entries.size) {
+        val e = s.entries.lastOrNull()
+        if (s.entries.size > voiceSize && e != null && !e.deleted && s.voiceOn && tutStep == null) {
+            Voice.speak(Voice.scoreText(s, t, e.playerId), s.lang)
+        }
+        voiceSize = s.entries.size
+    }
     var recordPts by remember { mutableStateOf<Int?>(null) }
     var prevSize by remember { mutableStateOf(s.entries.size) }
     LaunchedEffect(s.entries.size) {
@@ -264,6 +273,16 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     TargetChip(if (isCustom) s.target.toString() else "...", isCustom, Modifier.tutTag("chipCustom")) { showCustom = true }
                 }
                 Spacer(Modifier.weight(1f))
+                if (s.timerOn && s.timerStart > 0 && s.mesas == 0 && !tournamentOn) {
+                    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                    LaunchedEffect(s.timerStart) {
+                        while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+                    }
+                    Text(
+                        formatDuration(now - s.timerStart), color = C.muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(end = 4.dp).align(Alignment.CenterVertically),
+                    )
+                }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Box(

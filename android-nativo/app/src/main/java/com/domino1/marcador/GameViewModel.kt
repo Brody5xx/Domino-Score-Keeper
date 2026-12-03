@@ -75,7 +75,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoReset() {
         val snap = _undo.value ?: return
-        update { cur -> cur.copy(entries = snap.entries, previousGames = snap.previousGames) }
+        update { cur -> cur.copy(entries = snap.entries, previousGames = snap.previousGames, timerStart = snap.timerStart) }
         _undo.value = null
     }
 
@@ -84,7 +84,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun newId() = System.currentTimeMillis().toString() + UUID.randomUUID().toString().take(6)
 
     fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean, by: String = "") = update { s ->
-        s.copy(entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie, by = by))
+        s.copy(
+            entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie, by = by),
+            timerStart = if (s.entries.isEmpty() && s.timerStart == 0L) System.currentTimeMillis() else s.timerStart,
+        )
     }
 
     fun editEntry(entryId: String, points: Int) = update { s ->
@@ -151,9 +154,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val mesaEntries = s.entries.filter { it.playerId in ids }
         if (mesaEntries.isEmpty()) return@update s
         val saved = PreviousGame(newId(), System.currentTimeMillis(), mesaPlayers, mesaEntries, s.target, 1)
+        val left = s.entries.filter { it.playerId !in ids }
         s.copy(
-            entries = s.entries.filter { it.playerId !in ids },
+            entries = left,
             previousGames = (listOf(saved) + s.previousGames).take(200),
+            timerStart = if (left.isEmpty()) 0L else s.timerStart,
         )
     }
 
@@ -161,8 +166,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun doRestartAll() = update { s ->
         if (s.entries.isEmpty()) return@update s
-        val saved = PreviousGame(newId(), System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas)
-        s.copy(entries = emptyList(), previousGames = (listOf(saved) + s.previousGames).take(200))
+        val now = System.currentTimeMillis()
+        val dur = if (s.timerStart > 0 && s.mesas == 0) now - s.timerStart else 0L
+        val saved = PreviousGame(newId(), now, s.players, s.entries, s.target, s.mesas, dur)
+        s.copy(entries = emptyList(), previousGames = (listOf(saved) + s.previousGames).take(200), timerStart = 0L)
     }
 
     fun deletePreviousGame(id: String) = update { s ->
@@ -174,6 +181,37 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun setLang(lang: String) = update { s -> s.copy(lang = lang) }
 
     fun setBgTheme(theme: String) = update { s -> if (theme in BG_THEMES) s.copy(bgTheme = theme) else s }
+
+    fun setColorTheme(id: String) = update { s -> if (id in PALETTES.keys) s.copy(colorTheme = id) else s }
+
+    fun setVoice(on: Boolean) = update { s -> s.copy(voiceOn = on) }
+
+    fun setTimer(on: Boolean) = update { s -> s.copy(timerOn = on) }
+
+    fun exportJson(): String = _state.value.toJson().toString(2)
+
+    /** Trae una copia de seguridad. Devuelve false si el archivo no sirve. */
+    fun importJson(text: String): Boolean {
+        return try {
+            val o = JSONObject(text)
+            if (o.optJSONArray("players") == null) return false
+            var st = parseState(o, _state.value.lang)
+            val bg = st.customBgUri
+            if (bg != null && !java.io.File(bg).exists()) {
+                st = st.copy(customBgUri = null, bgTheme = if (st.bgTheme == "custom") "scatter" else st.bgTheme)
+            }
+            val ok = st.customSounds.filter { java.io.File(it.path).exists() }
+            st = st.copy(
+                customSounds = ok,
+                teamSounds = st.teamSounds.filterValues { v -> !v.startsWith("file:") || ok.any { "file:" + it.path == v } },
+            )
+            _state.value = st
+            store.save(st)
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     fun setBgFit(fit: String) = update { s -> s.copy(bgFit = fit) }
 
