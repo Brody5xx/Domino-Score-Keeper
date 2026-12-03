@@ -767,10 +767,6 @@ private fun EntryRow(
                         textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
                         modifier = Modifier.alpha(if (e.deleted) 0.4f else 1f),
                     )
-                    if (e.by.isNotBlank()) {
-                        Text(e.by, color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                            modifier = Modifier.alpha(if (e.deleted) 0.4f else 1f))
-                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.clip(RoundedCornerShape(6.dp)).hClickable(onClick = onEdit).padding(4.dp)) {
@@ -793,6 +789,12 @@ private fun EntryRow(
                     e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
                     color = gray, fontSize = 11.sp,
                     modifier = Modifier.padding(start = 20.dp, end = 10.dp, bottom = 3.dp),
+                )
+            }
+            if (e.by.isNotBlank()) {
+                Text(
+                    e.by, color = C.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 20.dp, end = 10.dp, bottom = 3.dp).alpha(if (e.deleted) 0.4f else 1f),
                 )
             }
             if (e.recovered && !e.deleted) {
