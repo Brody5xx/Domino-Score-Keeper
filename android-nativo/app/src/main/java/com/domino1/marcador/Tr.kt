@@ -2,6 +2,7 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "Mesa" to arrayOf("Mesa", "Table", "Tavolo"),
     "Jugadores guardados" to arrayOf("Jogadores salvos", "Joueurs enregistrés", "Giocatori salvati"),
     "Los nombres que escribas se guardan aquí para usarlos otra vez." to arrayOf("Os nomes que você escrever são salvos aqui para usar de novo.", "Les noms que tu écris sont enregistrés ici pour les réutiliser.", "I nomi che scrivi vengono salvati qui per riutilizzarli."),
     "Toca para elegir · mantén presionado para quitar" to arrayOf("Toque para escolher · segure para remover", "Touche pour choisir · maintiens pour retirer", "Tocca per scegliere · tieni premuto per rimuovere"),

@@ -135,6 +135,15 @@ fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", mo
                 return@Box
             }
         }
+        if (theme == "mesa") {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.bg_mesa), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+            AnimatedBg("embers")
+            return@Box
+        }
         if (theme == "aurora" || theme == "stars" || theme == "embers") {
             AnimatedBg(theme)
             return@Box

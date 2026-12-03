@@ -8,7 +8,7 @@ val PLAYER_COLORS = listOf(
     "#0EA5E9", "#6366F1", "#84CC16", "#EAB308", "#DC2626", "#DB2777", "#7C3AED", "#0891B2",
 )
 
-val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "aurora", "stars", "embers", "custom")
+val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "aurora", "stars", "embers", "mesa", "custom")
 
 data class QuickButton(val id: String, val name: String, val points: Int)
 
@@ -47,7 +47,7 @@ data class GameState(
     val previousGames: List<PreviousGame>,
     val mesas: Int,
     val lang: String,
-    val bgTheme: String = "scatter",
+    val bgTheme: String = "mesa",
     val customBgUri: String? = null,
     val bgFit: String = "fill",
     val textSize: String = "medium",
@@ -195,7 +195,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         },
         mesas = o.optInt("mesas", 0).coerceIn(0, 20),
         lang = o.optString("lang", fallbackLang),
-        bgTheme = o.optString("bgTheme", "scatter").let { if (it in BG_THEMES) it else "scatter" },
+        bgTheme = o.optString("bgTheme", "mesa").let { if (it in BG_THEMES) it else "mesa" },
         customBgUri = if (o.isNull("customBgUri")) null else o.optString("customBgUri").ifBlank { null },
         bgFit = o.optString("bgFit", "fill").let { if (it in listOf("fill", "fit", "rotate")) it else "fill" },
         textSize = o.optString("textSize", "medium").let { if (it in listOf("small", "medium", "large")) it else "medium" },
