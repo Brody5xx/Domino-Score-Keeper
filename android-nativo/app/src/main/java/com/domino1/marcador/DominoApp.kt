@@ -1050,6 +1050,7 @@ private fun DialogPanel(title: String, hint: String? = null, content: @Composabl
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun RenameDialog(
     initialName: String,
