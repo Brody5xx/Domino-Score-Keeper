@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +57,7 @@ fun SloshBg() {
     val ctx = LocalContext.current
     val bmp = ImageBitmap_res()
     val sim = remember { SloshSim() }
+    val shaderPaint = remember(bmp) { androidx.compose.ui.graphics.Paint().apply { shader = androidx.compose.ui.graphics.ImageShader(bmp) } }
     var tick by remember { mutableIntStateOf(0) }
     val tiltX = remember { floatArrayOf(0f) }
     val kick = remember { floatArrayOf(0f, 0f) }
@@ -158,60 +160,61 @@ fun SloshBg() {
             val oy = (size.height - bh * sc) / 2f
             fun px(fx: Float) = ox + fx * bw * sc
             fun py(fy: Float) = oy + fy * bh * sc
-            val u = bw * sc / 1080f // escala de "pixeles de diseno"
-            // paredes interiores del vaso (inclinadas un poco hacia abajo)
-            fun left(fy: Float) = 0.108f + (fy - 0.5f) * 0.02f
-            fun right(fy: Float) = 0.925f - (fy - 0.5f) * 0.06f
-            val topY = 0.50f
-            val botY = 0.745f
-            val cx = 0.5f
-            val tan = kotlin.math.tan(Math.toRadians(s.ang.toDouble())).toFloat()
-            fun surf(fx: Float): Float {
-                val w = (fx - cx)
-                val ripple = s.amp * sin((w * 9f + s.phase).toDouble()).toFloat() * (1f - abs(w) * 0.8f)
-                return topY + (s.lvl * u + tan * w * 1080f * u + ripple * u) / (bh * sc)
+            val u = bw * sc / 1080f
+            val Y0 = 0.505f
+            val YB = 0.768f
+            val u0 = bw / 1080f
+            val tn = kotlin.math.tan(Math.toRadians(s.ang.toDouble())).toFloat()
+            fun dispAt(fx: Float, fy: Float): Pair<Float, Float> {
+                val ripple = s.amp * sin(((fx - 0.5f) * 14f + s.phase + fy * 6f).toDouble()).toFloat() * (1f - abs(fx - 0.5f) * 0.8f)
+                val dys = (s.lvl + tn * (fx - 0.5f) * 1080f + ripple) * u0
+                val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
+                val wy = if (fy < Y0) 1f else Math.pow(k.toDouble(), 1.2).toFloat()
+                val dy = dys * wy
+                val dx = s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) + s.amp * u0 * 0.25f * sin((fy * 40f - s.phase * 1.3f).toDouble()).toFloat() * wy
+                return Pair(dx, dy)
             }
-            // 1) interior oscuro (tapa el liquido original)
-            val dark = Path().apply {
-                moveTo(px(left(0.47f)), py(0.47f)); lineTo(px(right(0.47f)), py(0.47f))
-                lineTo(px(right(botY)), py(botY)); lineTo(px(left(botY)), py(botY)); close()
+            val xs = ArrayList<Float>()
+            val cols = 22
+            for (i in 0..cols) xs.add(0.105f + (0.935f - 0.105f) * i / cols)
+            val ys = ArrayList<Float>()
+            var yv = 0.44f
+            while (yv < 0.485f) { ys.add(yv); yv += 0.015f }
+            while (yv < 0.55f) { ys.add(yv); yv += 0.006f }
+            while (yv < 0.775f) { ys.add(yv); yv += 0.02f }
+            ys.add(0.775f)
+            val pos = ArrayList<Offset>(xs.size * ys.size)
+            val tex = ArrayList<Offset>(xs.size * ys.size)
+            val colr = ArrayList<Color>(xs.size * ys.size)
+            for (fyv in ys) for (fxv in xs) {
+                val (dx, dy) = dispAt(fxv, fyv)
+                val bx = fxv * bw
+                val by = fyv * bh
+                pos.add(Offset(ox + bx * sc, oy + by * sc))
+                tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), (by - dy).coerceIn(0f, bh - 1f)))
+                colr.add(Color.White)
             }
-            clipPath(dark) {
-                drawRect(Color(0xFF050302), topLeft = Offset(px(0f), py(0.45f)), size = androidx.compose.ui.geometry.Size(bw * sc, (botY - 0.45f) * bh * sc))
+            val idx = ArrayList<Int>()
+            val nc = xs.size
+            for (j in 0 until ys.size - 1) for (i in 0 until nc - 1) {
+                val a0 = j * nc + i
+                idx.add(a0); idx.add(a0 + 1); idx.add(a0 + nc)
+                idx.add(a0 + 1); idx.add(a0 + nc + 1); idx.add(a0 + nc)
             }
-            // 2) liquido con superficie inclinada/ondulada
-            val n = 28
-            val poly = Path()
-            for (i in 0..n) {
-                val fx = left(topY) + (right(topY) - left(topY)) * i / n
-                val y = surf(fx).coerceIn(0.43f, 0.70f)
-                if (i == 0) poly.moveTo(px(fx), py(y)) else poly.lineTo(px(fx), py(y))
+            val clip = Path().apply {
+                moveTo(px(0.115f), py(0.44f)); lineTo(px(0.935f), py(0.44f))
+                lineTo(px(0.915f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
             }
-            poly.lineTo(px(right(botY)), py(botY)); poly.lineTo(px(left(botY)), py(botY)); poly.close()
-            clipPath(poly) {
-                // relleno hacia arriba con la franja de liquido
-                drawImage(
-                    bmp, srcOffset = IntOffset(0, (0.53f * bh).toInt()), srcSize = IntSize(bw.toInt(), (0.04f * bh).toInt()),
-                    dstOffset = IntOffset(px(0f).toInt(), py(0.40f).toInt()), dstSize = IntSize((bw * sc).toInt(), ((0.57f - 0.40f) * bh * sc).toInt()),
-                )
-                // cuerpo con hielos (se desplaza)
-                val srcTop = (0.53f * bh).toInt()
-                val srcH = (0.235f * bh).toInt()
-                drawImage(
-                    bmp, srcOffset = IntOffset(0, srcTop), srcSize = IntSize(bw.toInt(), srcH),
-                    dstOffset = IntOffset((px(0f) + s.tx * u).toInt(), (py(0.53f) + s.lvl * u * 0.5f).toInt()),
-                    dstSize = IntSize((bw * sc).toInt(), (srcH * sc).toInt()),
-                )
+            clipPath(clip) {
+                drawIntoCanvas { cv ->
+                    cv.drawVertices(
+                        androidx.compose.ui.graphics.Vertices(
+                            androidx.compose.ui.graphics.VertexMode.Triangles, pos, tex, colr, idx,
+                        ),
+                        androidx.compose.ui.graphics.BlendMode.Modulate, shaderPaint,
+                    )
+                }
             }
-            // 3) brillo de la superficie
-            val line = Path()
-            for (i in 0..n) {
-                val fx = left(topY) + (right(topY) - left(topY)) * i / n
-                val y = surf(fx).coerceIn(0.43f, 0.70f)
-                if (i == 0) line.moveTo(px(fx), py(y)) else line.lineTo(px(fx), py(y))
-            }
-            drawPath(line, Color(0x66FFB45A), style = Stroke(width = 9f * u))
-            drawPath(line, Color(0xCCFFD9A0), style = Stroke(width = 3f * u))
             // 4) gotas derramadas
             for (i in 0 until 36) {
                 val o = i * 6
