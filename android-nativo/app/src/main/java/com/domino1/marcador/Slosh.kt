@@ -415,21 +415,21 @@ fun SloshBg() {
                 val xin = if (side == 1) 0.936f else 0.118f
                 val yb = 0.352f
                 // cupula de liquido que asoma por encima del borde
-                if (dm > 0.02f) {
+                if (dm > 0.25f) {
                     val top = yb - 0.030f * dm
                     val xt = xin + dirv * 0.014f
                     val dome = Path().apply {
-                        moveTo(px(xin - dirv * 0.24f), py(yb + 0.002f))
-                        cubicTo(px(xin - dirv * 0.14f), py(yb - 0.002f * dm), px(xin - dirv * 0.05f), py(top + 0.004f * dm), px(xt), py(top))
+                        moveTo(px(xin - dirv * 0.085f), py(yb + 0.002f))
+                        cubicTo(px(xin - dirv * 0.055f), py(yb - 0.002f * dm), px(xin - dirv * 0.022f), py(top + 0.004f * dm), px(xt), py(top))
                         cubicTo(px(xt + dirv * 0.012f), py(top + 0.002f), px(xt + dirv * 0.014f), py(yb - 0.01f * dm), px(xt + dirv * 0.012f), py(yb + 0.004f))
                         close()
                     }
                     drawPath(dome, androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xFFC9772A).copy(alpha = 0.95f), Color(0xFF7A3A10).copy(alpha = 0.92f), Color(0xFF3A1507).copy(alpha = 0.9f)),
-                        startY = py(top), endY = py(yb + 0.004f)))
+                        listOf(Color(0xFFD08433).copy(alpha = 0.92f), Color(0xFF8A430F).copy(alpha = 0.6f), Color(0xFF3A1507).copy(alpha = 0.0f)),
+                        startY = py(top), endY = py(yb + 0.02f)))
                     val edge = Path().apply {
-                        moveTo(px(xin - dirv * 0.24f), py(yb + 0.002f))
-                        cubicTo(px(xin - dirv * 0.14f), py(yb - 0.002f * dm), px(xin - dirv * 0.05f), py(top + 0.004f * dm), px(xt), py(top))
+                        moveTo(px(xin - dirv * 0.085f), py(yb + 0.002f))
+                        cubicTo(px(xin - dirv * 0.055f), py(yb - 0.002f * dm), px(xin - dirv * 0.022f), py(top + 0.004f * dm), px(xt), py(top))
                         cubicTo(px(xt + dirv * 0.012f), py(top + 0.002f), px(xt + dirv * 0.014f), py(yb - 0.01f * dm), px(xt + dirv * 0.012f), py(yb + 0.004f))
                     }
                     drawPath(edge, Color(0xFFFFE9C2).copy(alpha = 0.85f), style = Stroke(width = 2.4f * u, cap = StrokeCap.Round))
