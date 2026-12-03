@@ -47,14 +47,15 @@ fun WelcomeScreen(lang: String, onDone: () -> Unit) {
         Triple("➕", tx(lang, "Anota rápido", "Score fast"), tx(lang, "Toca + para sumar puntos. Crea tus propios botones con los puntos que quieras.", "Tap + to add points. Create your own buttons with any points you like.")),
         Triple("🎤", tx(lang, "Habla con la app", "Talk to the app"), tx(lang, "Activa el micrófono y dile tus anotaciones por voz. Te entiende y te responde.", "Turn on the microphone and say your scores out loud. It understands and answers you.")),
         Triple("🏆", tx(lang, "Estadísticas y logros", "Stats and achievements"), tx(lang, "Mira tus récords y rachas, desbloquea logros y comparte tus resultados.", "See your records and streaks, unlock achievements and share your results.")),
+        Triple("❓", tx(lang, "¿Quieres ver más?", "Want to see more?"), tx(lang, "Abre el Tutorial desde la pantalla principal y descubre todos los detalles paso a paso.", "Open the Tutorial from the main screen and discover every detail step by step.")),
     )
     val pager = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val tr = rememberInfiniteTransition(label = "wl")
     val bob by tr.animateFloat(-1f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "wb")
     val prog = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (pages.size - 1).toFloat())
-    val accents = listOf(0xFFE0A57E, 0xFF4C8DFF, 0xFFFF5A5F, 0xFFFFC857).map { androidx.compose.ui.graphics.Color(it) }
-    val tops = listOf(0xFF1B2433, 0xFF11265A, 0xFF4A1218, 0xFF3A2A0E).map { androidx.compose.ui.graphics.Color(it) }
+    val accents = listOf(0xFFE0A57E, 0xFF4C8DFF, 0xFFFF5A5F, 0xFFFFC857, 0xFFFFF4E3).map { androidx.compose.ui.graphics.Color(it) }
+    val tops = listOf(0xFF1B2433, 0xFF11265A, 0xFF4A1218, 0xFF3A2A0E, 0xFF1A1A2E).map { androidx.compose.ui.graphics.Color(it) }
     val lo = prog.toInt().coerceIn(0, pages.size - 2)
     val fr = (prog - lo).coerceIn(0f, 1f)
     val copper = androidx.compose.ui.graphics.lerp(accents[lo], accents[lo + 1], fr)
@@ -73,6 +74,14 @@ fun WelcomeScreen(lang: String, onDone: () -> Unit) {
                 androidx.compose.ui.graphics.Brush.radialGradient(
                     listOf(copper.copy(alpha = 0.22f), androidx.compose.ui.graphics.Color.Transparent),
                     center = androidx.compose.ui.geometry.Offset(540f, 300f), radius = 1100f,
+                ),
+            ),
+        )
+        val split = (prog - 3f).coerceIn(0f, 1f)
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = split }.background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(androidx.compose.ui.graphics.Color(0xFF1F4FD8).copy(alpha = 0.55f), androidx.compose.ui.graphics.Color(0xFF12121C).copy(alpha = 0.25f), androidx.compose.ui.graphics.Color(0xFFD62839).copy(alpha = 0.55f)),
                 ),
             ),
         )
@@ -108,7 +117,7 @@ fun WelcomeScreen(lang: String, onDone: () -> Unit) {
                                 .border(2.5.dp, copper, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            val ic = when (i) { 1 -> Fi.Plus; 2 -> MicIcon; else -> Fi.Trophy }
+                            val ic = when (i) { 1 -> Fi.Plus; 2 -> MicIcon; 3 -> Fi.Trophy; else -> Fi.HelpCircle }
                             androidx.compose.material3.Icon(ic, null, tint = ivory, modifier = Modifier.size(76.dp))
                         }
                     }
