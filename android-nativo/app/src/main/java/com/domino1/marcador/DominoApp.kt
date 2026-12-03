@@ -227,15 +227,18 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     // ── Asistente de voz ──
     val sNow by androidx.compose.runtime.rememberUpdatedState(s)
     var pendingPts by remember { mutableStateOf(0) }
+    var pendingQuick by remember { mutableStateOf<QuickButton?>(null) }
     val assistant = remember {
         VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }) { text, done ->
             val cs = sNow
             val ct = strings(cs.lang)
-            fun addFor(p: Player, pts: Int): String {
-                vm.addEntry(p.id, pts, extra = false, tie = false)
+            fun addFor(p: Player, pts: Int, qb: QuickButton? = null): String {
+                if (qb != null) vm.addEntry(p.id, pts, true, false, "", qb.name)
+                else vm.addEntry(p.id, pts, extra = false, tie = false)
                 pendingPts = 0
+                pendingQuick = null
                 val total = (computeTotals(cs.entries)[p.id] ?: 0) + pts
-                return tx(cs.lang, "{team} más {n}, total {t}", "{team} plus {n}, total {t}")
+                return (if (qb != null) qb.name + ". " else "") + tx(cs.lang, "{team} más {n}, total {t}", "{team} plus {n}, total {t}")
                     .replace("{team}", translatePlayerName(p.name, ct)).replace("{n}", pts.toString()).replace("{t}", total.toString())
             }
             fun undoLast(): String {
@@ -243,30 +246,47 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 return if (last != null) { vm.deleteEntry(last.id); tx(cs.lang, "Anotación borrada", "Entry removed") }
                 else tx(cs.lang, "No hay anotaciones", "No entries")
             }
-            if (pendingPts > 0) {
-                val tm = findTeam(normalizeText(text), cs, ct)
+            val normText = normalizeText(text)
+            val pq = pendingQuick
+            if (pq != null) {
+                val tm = findTeam(normText, cs, ct)
+                if (tm != null) { done(addFor(tm.first, pq.points, pq), false); return@VoiceAssistant }
+            } else if (pendingPts > 0) {
+                val tm = findTeam(normText, cs, ct)
                 if (tm != null) { done(addFor(tm.first, pendingPts), false); return@VoiceAssistant }
+            }
+            val quick = cs.quickButtons.firstOrNull { q ->
+                val n = normalizeText(q.name)
+                n.isNotEmpty() && (" $normText ").contains(" $n ")
+            }
+            if (quick != null) {
+                val tm = findTeam(normText, cs, ct)
+                if (tm != null) { val m = addFor(tm.first, quick.points, quick); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
             }
             val r = parseCommand(text, cs, ct)
             if (r.kind == CMD_ADD) { val m = addFor(cs.players.first { it.id == r.playerId }, r.pts); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
             if (r.kind == CMD_UNDO) { val m = undoLast(); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
             fun offline() {
                 when (r.kind) {
+                    else -> if (quick != null) { pendingQuick = quick; done(tx(cs.lang, "¿A qué equipo?", "Which team?"), true) } else when (r.kind) {
                     CMD_NEED_TEAM -> { pendingPts = r.pts; done(tx(cs.lang, "¿A qué equipo?", "Which team?"), true) }
                     CMD_SCORE -> done(dictateText(cs, ct), false)
                     else -> { pendingPts = 0; done(tx(cs.lang, "No entendí", "I did not understand"), false) }
+                    }
                 }
             }
             if (!cs.aiOn) { offline(); return@VoiceAssistant }
             AiBrain.ask(cs, ct, text) { o ->
                 if (o == null) { offline(); return@ask }
                 pendingPts = 0
+                pendingQuick = null
                 val reply = o.optString("reply", "")
+                val qbAi = cs.quickButtons.firstOrNull { it.id == o.optString("button") }
                 val team = cs.players.firstOrNull { it.id == o.optString("team") }
                 val pts = o.optInt("points", 0)
                 var keep = false
                 val msg = when (o.optString("action")) {
-                    "add" -> if (team != null && pts in 1..999) addFor(team, pts) else { keep = true; reply.ifBlank { tx(cs.lang, "¿A qué equipo?", "Which team?") } }
+                    "add" -> if (team != null && (qbAi != null || pts in 1..999)) addFor(team, qbAi?.points ?: pts, qbAi) else { keep = true; reply.ifBlank { tx(cs.lang, "¿A qué equipo?", "Which team?") } }
                     "undo" -> undoLast()
                     "target" -> if (pts in 10..9999) { vm.setTarget(pts); reply.ifBlank { pts.toString() } } else reply
                     "rename" -> {

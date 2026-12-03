@@ -48,16 +48,18 @@ object AiBrain {
         val last = s.entries.filter { !it.deleted }.takeLast(5).joinToString(", ") { e ->
             (s.players.firstOrNull { it.id == e.playerId }?.let { translatePlayerName(it.name, t) } ?: "?") + " +" + e.points
         }
+        val quick = if (s.quickButtons.isEmpty()) "none" else s.quickButtons.joinToString("; ") { "id=" + it.id + " name=" + it.name + " points=" + it.points }
         return "You are the voice assistant inside DOMINO #1, a domino score keeper app. The user speaks to you by voice; " +
             "speech recognition may contain mispronounced or misheard words, so infer the intended meaning generously " +
             "(teams can be referred to by name, color, member name or position like first/second). " +
             "Always write the reply in " + langName + ", short (max 2 sentences), friendly, easy to read aloud, no emojis or markdown.\n" +
+            "Quick buttons (named bonus point buttons the user created): " + quick + "\n" +
             "Current game: target=" + s.target + " points. Teams/players:\n" + players + "\nRecent entries: " + (if (last.isEmpty()) "none" else last) + "\n" +
             "App features you can explain: add points with +/extra buttons and quick buttons, undo last, history and stats, " +
             "big score screen, turn timer, game timer, match series, tournaments, tables (mesas), color themes, custom backgrounds, " +
             "voice announcements, backup in settings, share game image, home-screen widget.\n" +
-            "Reply ONLY with a JSON object: {\"action\":\"add|undo|target|rename|chat\",\"team\":\"<player id>\",\"points\":<number>,\"name\":\"<new name>\",\"reply\":\"<text to say>\"}. " +
-            "Use add when the user wants to add points to a team (team=id, points=positive integer). " +
+            "Reply ONLY with a JSON object: {\"action\":\"add|undo|target|rename|chat\",\"team\":\"<player id>\",\"button\":\"<quick button id or empty>\",\"points\":<number>,\"name\":\"<new name>\",\"reply\":\"<text to say>\"}. " +
+            "Use add when the user wants to add points to a team (team=id, points=positive integer). If the user names one of the quick buttons (even misheard or with a verb like add/apply/give), use add with button=<its id> and its points; never ask how many points for a quick button. " +
             "Use undo to remove the last entry. Use target to change the game goal (points). Use rename to rename a team (team=id, name). " +
             "For questions (scores, who is winning, how much is missing, how the app works, or any casual chat) use chat and answer in reply using the data above. " +
             "If something needed is unclear (e.g. which team), use chat and ask a short question. Never invent data."
@@ -68,6 +70,8 @@ object AiBrain {
         val hist = history.toList()
         Thread {
             var res: JSONObject? = null
+            for (attempt in 0..1) {
+            if (res != null) break
             try {
                 val msgs = JSONArray()
                 msgs.put(JSONObject().put("role", "system").put("content", sys))
@@ -94,6 +98,7 @@ object AiBrain {
                 }
                 c.disconnect()
             } catch (_: Throwable) {}
+            }
             Handler(Looper.getMainLooper()).post { cb(res) }
         }.start()
     }
