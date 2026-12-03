@@ -57,7 +57,7 @@ private class Store(private val ctx: Context) {
     }
 }
 
-class GameViewModel(app: Application) : AndroidViewModel(app) {
+class GameViewModel(private val app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
     private val _state = MutableStateFlow(store.load())
     val state: StateFlow<GameState> = _state
@@ -67,6 +67,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (next !== _state.value) {
             _state.value = next
             store.save(next)
+            DominoWidget.refresh(app)
         }
     }
 
