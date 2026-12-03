@@ -325,21 +325,25 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     Text(t["tournamentMode"], color = C.primary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 } else {
                     val isCustom = s.target != 100 && s.target != 200
-                    TargetChip("100", s.target == 100) { vm.setTarget(100) }
-                    TargetChip("200", s.target == 200, Modifier.tutTag("chip200")) { vm.setTarget(200) }
-                    TargetChip(if (isCustom) s.target.toString() else "...", isCustom, Modifier.tutTag("chipCustom")) { showCustom = true }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        if (s.timerOn && s.timerStart > 0 && s.mesas == 0) {
+                            var now by remember { mutableStateOf(System.currentTimeMillis()) }
+                            LaunchedEffect(s.timerStart) {
+                                while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+                            }
+                            Text(
+                                formatDuration(now - s.timerStart), color = C.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TargetChip("100", s.target == 100) { vm.setTarget(100) }
+                            TargetChip("200", s.target == 200, Modifier.tutTag("chip200")) { vm.setTarget(200) }
+                            TargetChip(if (isCustom) s.target.toString() else "...", isCustom, Modifier.tutTag("chipCustom")) { showCustom = true }
+                        }
+                    }
                 }
                 Spacer(Modifier.weight(1f))
-                if (s.timerOn && s.timerStart > 0 && s.mesas == 0 && !tournamentOn) {
-                    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-                    LaunchedEffect(s.timerStart) {
-                        while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
-                    }
-                    Text(
-                        formatDuration(now - s.timerStart), color = C.muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(end = 4.dp).align(Alignment.CenterVertically),
-                    )
-                }
                 Box(
                     Modifier.tutTag("speak").size(38.dp).clip(RoundedCornerShape(10.dp)).background(C.card)
                         .border(1.dp, C.border, RoundedCornerShape(10.dp))
@@ -393,7 +397,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                             Text(tx(s.lang, "Nueva serie", "New series"), color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                         }
                     } else {
-                        Text(tx(s.lang, "Serie · mejor de ${s.seriesBestOf}", "Series · best of ${s.seriesBestOf}"), color = C.muted, fontSize = 12.sp, maxLines = 1)
+                        Text(tx(s.lang, "Serie · mejor de {n}", "Series · best of {n}").replace("{n}", s.seriesBestOf.toString()), color = C.muted, fontSize = 12.sp, maxLines = 1)
                         Spacer(Modifier.width(10.dp))
                         Text(translatePlayerName(a.name, t), color = parseColor(a.color), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(6.dp))

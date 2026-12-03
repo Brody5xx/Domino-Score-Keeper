@@ -146,17 +146,29 @@ fun shareGameImage(ctx: Context, g: PreviousGame, t: Str, title: String) {
     } catch (_: Throwable) {}
 }
 
-fun tx(lang: String, es: String, en: String) = if (lang == "en" || lang == "fr") en else es
+fun tx(lang: String, es: String, en: String): String = when (lang) {
+    "es" -> es
+    "en" -> en
+    else -> {
+        val i = when (lang) { "pt" -> 0; "fr" -> 1; else -> 2 }
+        TR[es]?.get(i) ?: if (lang == "fr") en else es
+    }
+}
 
 /** Texto largo para el boton de dictar: puntos y lo que falta de cada equipo. */
 fun dictateText(s: GameState, t: Str): String {
     val totals = computeTotals(s.entries)
-    val en = s.lang == "en"
     return s.players.joinToString(". ") { p ->
         val total = totals[p.id] ?: 0
         val name = translatePlayerName(p.name, t)
-        if (total >= s.target) (if (en) "$name $total, winner" else "$name $total, ganó")
-        else (if (en) "$name $total, ${s.target - total} to go" else "$name $total, faltan ${s.target - total}")
+        val left = s.target - total
+        if (total >= s.target) when (s.lang) {
+            "en" -> "$name $total, winner"; "pt" -> "$name $total, venceu"; "fr" -> "$name $total, gagné"; "it" -> "$name $total, ha vinto"
+            else -> "$name $total, ganó"
+        } else when (s.lang) {
+            "en" -> "$name $total, $left to go"; "pt" -> "$name $total, faltam $left"; "fr" -> "$name $total, encore $left"; "it" -> "$name $total, mancano $left"
+            else -> "$name $total, faltan $left"
+        }
     }
 }
 

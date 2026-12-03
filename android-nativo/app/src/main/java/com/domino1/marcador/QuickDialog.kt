@@ -103,7 +103,7 @@ fun QuickButtonDialog(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     decorationBox = { inner ->
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.bg).border(1.dp, C.border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 13.dp)) {
-                            if (name.isEmpty()) Text(tx(lang, "ej. Capicúa", "e.g. Capicua"), color = C.muted, fontSize = 18.sp)
+                            if (name.isEmpty()) Text(tx(lang, "Nombre del botón", "Button name"), color = C.muted, fontSize = 18.sp)
                             inner()
                         }
                     },
@@ -117,7 +117,7 @@ fun QuickButtonDialog(
                     modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.bg).border(1.dp, C.border, RoundedCornerShape(14.dp)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                            if (pts.isEmpty()) Text("25", color = C.muted, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            if (pts.isEmpty()) Text("0", color = C.muted, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             inner()
                         }
                     },

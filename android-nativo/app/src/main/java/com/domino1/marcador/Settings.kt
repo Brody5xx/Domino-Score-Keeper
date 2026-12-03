@@ -175,41 +175,6 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
         }
     }
 
-    var askQuick by remember { mutableStateOf(false) }
-    var qName by remember { mutableStateOf("") }
-    var qPts by remember { mutableStateOf("") }
-    if (askQuick) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { askQuick = false },
-            containerColor = C.card,
-            title = { Text(tx(s.lang, "Nuevo botón rápido", "New quick button"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.OutlinedTextField(
-                        value = qName, onValueChange = { qName = it.take(20) }, singleLine = true,
-                        placeholder = { Text(tx(s.lang, "Nombre (ej. Capicúa)", "Name (e.g. Capicua)"), color = C.muted) },
-                        textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 18.sp),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.primary, unfocusedBorderColor = C.border, cursorColor = C.primary),
-                    )
-                    androidx.compose.material3.OutlinedTextField(
-                        value = qPts, onValueChange = { v -> qPts = v.filter { it.isDigit() }.take(4) }, singleLine = true,
-                        placeholder = { Text(tx(s.lang, "Puntos (ej. 25)", "Points (e.g. 25)"), color = C.muted) },
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 18.sp),
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.primary, unfocusedBorderColor = C.border, cursorColor = C.primary),
-                    )
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val v = qPts.toIntOrNull()
-                    if (qName.isNotBlank() && v != null && v > 0) vm.addQuickButton(qName, v)
-                    askQuick = false
-                }) { Text(t.save, color = C.primary, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { askQuick = false }) { Text(t.cancel, color = C.fg) } },
-        )
-    }
     var askTurn by remember { mutableStateOf(false) }
     var turnText by remember { mutableStateOf("") }
     if (askTurn) {
@@ -405,12 +370,12 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                 }
                 Section(tx(s.lang, "Voz", "Voice")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettingChip(tx(s.lang, "Automático al anotar", "Automatic when scoring"), s.voiceOn) { vm.setVoice(true); Voice.speak(tx(s.lang, "Voz automática", "Automatic voice"), s.lang) }
-                        SettingChip(tx(s.lang, "Solo con el botón", "Button only"), !s.voiceOn) { vm.setVoice(false) }
+                        SettingChip(tx(s.lang, "Auto", "Auto"), s.voiceOn) { vm.setVoice(true); Voice.speak(tx(s.lang, "Voz automática", "Automatic voice"), s.lang) }
+                        SettingChip(tx(s.lang, "Manual", "Manual"), !s.voiceOn) { vm.setVoice(false) }
                     }
                     Text(
-                        if (s.voiceOn) tx(s.lang, "La app dice el marcador cada vez que anotas. El botón del altavoz también funciona.", "The app says the score every time you score. The speaker button also works.")
-                        else tx(s.lang, "La app solo habla cuando tocas el botón del altavoz de arriba.", "The app only speaks when you tap the speaker button at the top."),
+                        if (s.voiceOn) tx(s.lang, "Dice el marcador al anotar.", "Says the score when scoring.")
+                        else tx(s.lang, "Solo habla con el botón del altavoz.", "Only speaks with the speaker button."),
                         color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
                     )
                     Row {
@@ -438,7 +403,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingChip(tx(s.lang, "Sin serie", "No series"), s.seriesBestOf == 0) { vm.setSeries(0) }
                         listOf(3, 5, 7, 9).forEach { n ->
-                            SettingChip(tx(s.lang, "Mejor de $n", "Best of $n"), s.seriesBestOf == n) { vm.setSeries(n) }
+                            SettingChip(tx(s.lang, "Mejor de {n}", "Best of {n}").replace("{n}", n.toString()), s.seriesBestOf == n) { vm.setSeries(n) }
                         }
                         if (s.seriesBestOf > 0) SettingChip(tx(s.lang, "Nueva serie", "New series"), false) { vm.newSeries() }
                     }

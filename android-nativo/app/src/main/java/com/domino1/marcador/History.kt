@@ -353,8 +353,8 @@ private fun StatsTab(s: GameState, t: Str, onReset: () -> Unit) {
         Panel(L(lang, "Récords", "Records")) {
             st.bestHand?.let { RecordRow(Fi.Star, L(lang, "Mejor mano", "Best hand"), "+${it.value}  ·  ${it.who}  ·  ${fmt.format(Date(it.date))}") }
             st.biggestMargin?.let { RecordRow(Fi.Trophy, L(lang, "Mayor diferencia", "Biggest margin"), "${it.value}  ·  ${it.who}") }
-            st.fastest?.let { RecordRow(Fi.Check, L(lang, "Victoria más rápida", "Fastest win"), L(lang, "${it.value} anotaciones", "${it.value} entries") + "  ·  ${it.who}") }
-            RecordRow(Fi.Archive, L(lang, "Partida más larga", "Longest game"), L(lang, "${st.longest} anotaciones", "${st.longest} entries"))
+            st.fastest?.let { RecordRow(Fi.Check, L(lang, "Victoria más rápida", "Fastest win"), "${it.value} " + L(lang, "anotaciones", "entries") + "  ·  ${it.who}") }
+            RecordRow(Fi.Archive, L(lang, "Partida más larga", "Longest game"), "${st.longest} " + L(lang, "anotaciones", "entries"))
         }
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.destructive, RoundedCornerShape(14.dp)).hClickable(onClick = onReset).padding(vertical = 12.dp),
