@@ -138,7 +138,6 @@ fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", mo
         if (theme == "mesa") {
             SloshBg()
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-            if (!Perf.low) AnimatedBg("embers")
             return@Box
         }
         if (theme == "aurora" || theme == "stars" || theme == "embers") {

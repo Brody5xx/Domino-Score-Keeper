@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -51,7 +52,16 @@ private class SloshSim {
     var cool = 0f
     val h = FloatArray(HN)   // altura de la superficie (campo de ondas)
     val hv = FloatArray(HN)
+    var lost = 0f            // liquido que se salio (px)
+    // hielos: desplazamiento x,y (px) y giro (grados)
+    val ix = FloatArray(3); val ixv = FloatArray(3)
+    val iy = FloatArray(3); val iyv = FloatArray(3)
+    val ir = FloatArray(3); val irv = FloatArray(3)
 }
+
+private val ICE_CX = floatArrayOf(0.36f, 0.645f, 0.865f)
+private val ICE_CY = floatArrayOf(0.655f, 0.685f, 0.645f)
+private val ICE_R = floatArrayOf(0.17f, 0.16f, 0.075f)
 
 private const val HN = 40
 
@@ -127,35 +137,52 @@ fun SloshBg() {
                 s.tx = (s.tx + s.xv * dt).coerceIn(-30f, 30f)
                 var mh = 0f
                 for (i in 0 until HN) mh = max(mh, abs(s.hv[i]))
-                // derrame cuando se sacude fuerte
-                val energy = mh / 3f + abs(s.lv) * 0.5f
+                // hielos: flotan, se balancean solos y se mueven con el vaso
+                val tw = tiltX[0] / 9.81f
+                for (k in 0 until 3) {
+                    val tgx = tw * (30f + 6f * k)
+                    val tgy = sin(s.t * 0.85f + k * 2.1f) * 3.5f
+                    val tgr = sin(s.t * 0.55f + k * 1.7f) * 1.6f - tw * 3f
+                    s.ixv[k] += -kx * (15f - 2f * k)
+                    s.iyv[k] += ky * 9f
+                    s.irv[k] += -kx * 3f
+                    if (Random.nextFloat() < dt * 0.22f) { s.ixv[k] += (Random.nextFloat() - 0.5f) * 26f; s.irv[k] += (Random.nextFloat() - 0.5f) * 9f }
+                    s.ixv[k] += (-7f * (s.ix[k] - tgx) - 2.0f * s.ixv[k]) * dt
+                    s.iyv[k] += (-8f * (s.iy[k] - tgy) - 2.2f * s.iyv[k]) * dt
+                    s.irv[k] += (-10f * (s.ir[k] - tgr) - 2.4f * s.irv[k]) * dt
+                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-34f, 34f)
+                    s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-16f, 16f)
+                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-8f, 8f)
+                }
+                // derrame: si el liquido se amontona contra una pared por una sacudida fuerte, se sale por el borde
                 s.cool -= dt
-                if (energy > 70f && s.cool <= 0f) {
-                    s.cool = 0.07f
-                    s.side = -s.side
-                    for (i in 0 until 36) {
+                s.lost = max(0f, s.lost - dt * 0.5f)
+                if (mh > 190f && s.lost < 28f && s.cool <= 0f) {
+                    val right = s.h[HN - 2] < s.h[1]
+                    val n = (((mh - 190f) / 70f).toInt() + 1).coerceAtMost(3)
+                    s.cool = 0.03f
+                    for (q in 0 until n) for (i in 0 until 36) {
                         val o = i * 6
                         if (s.d[o + 4] <= 0f) {
-                            s.d[o] = if (s.side > 0) 0.9f else 0.12f
-                            s.d[o + 1] = 0.40f
-                            s.d[o + 2] = s.side * (0.05f + Random.nextFloat() * 0.35f)
-                            s.d[o + 3] = -(0.9f + Random.nextFloat() * 0.9f)
+                            s.d[o] = if (right) 0.955f else 0.075f
+                            s.d[o + 1] = 0.325f
+                            s.d[o + 2] = (if (right) 1f else -1f) * (0.06f + Random.nextFloat() * 0.26f)
+                            s.d[o + 3] = -(0.04f + Random.nextFloat() * 0.22f)
                             s.d[o + 4] = 1f
-                            s.d[o + 5] = 4f + Random.nextFloat() * 7f
+                            s.d[o + 5] = 2.5f + Random.nextFloat() * 5.5f
+                            s.lost = min(30f, s.lost + 0.45f)
                             break
                         }
                     }
-                    s.puddle = (s.puddle + 0.02f).coerceAtMost(1f)
                 }
-                s.puddle = max(0f, s.puddle - dt * 0.015f)
+                s.puddle = max(0f, s.puddle - dt * 0.02f)
                 for (i in 0 until 36) {
                     val o = i * 6
                     if (s.d[o + 4] > 0f) {
-                        s.d[o + 3] += 3.2f * dt
+                        s.d[o + 3] += 2.4f * dt
                         s.d[o] += s.d[o + 2] * dt
                         s.d[o + 1] += s.d[o + 3] * dt
-                        s.d[o + 4] -= dt * 0.45f
-                        if (s.d[o + 1] > 0.80f) s.d[o + 4] = 0f
+                        if (s.d[o + 1] > 0.80f) { s.d[o + 4] = 0f; s.puddle = min(1f, s.puddle + 0.012f) }
                     }
                 }
                 tick++
@@ -187,7 +214,7 @@ fun SloshBg() {
                 val f = p - i0
                 val f2 = f * f * (3f - 2f * f)
                 val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
-                val dys = (s.lvl + hI) * u0
+                val dys = (s.lvl + s.lost + hI) * u0
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
                 val wy = if (fy < Y0) 1f else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
                 val el = ((fx - 0.165f) / 0.06f).coerceIn(0f, 1f)
@@ -195,8 +222,21 @@ fun SloshBg() {
                 val e0 = minOf(el, er)
                 val e = e0 * e0 * (3f - 2f * e0)
                 val dy = dys * wy
-                val dx = s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) * e
-                return Pair(dx, dy)
+                var dx = 0f
+                var dyi = 0f
+                val fb = ((0.762f - fy) / 0.035f).coerceIn(0f, 1f)
+                for (kk in 0 until 3) {
+                    val ex = fx - ICE_CX[kk]
+                    val ey = (fy - ICE_CY[kk]) * bh / bw
+                    val d2 = (ex * ex + ey * ey) / (ICE_R[kk] * ICE_R[kk])
+                    if (d2 < 4f) {
+                        val w = Math.exp((-d2 * 1.3f).toDouble()).toFloat() * fb
+                        val th = Math.toRadians(s.ir[kk].toDouble()).toFloat()
+                        dx += (s.ix[kk] - th * ey * 1080f) * w
+                        dyi += (s.iy[kk] + th * ex * 1080f) * w
+                    }
+                }
+                return Pair(dx * u0 * e, dy + dyi * u0)
             }
             val xs = ArrayList<Float>()
             val cols = 46
@@ -205,7 +245,7 @@ fun SloshBg() {
             var yv = 0.44f
             while (yv < 0.485f) { ys.add(yv); yv += 0.015f }
             while (yv < 0.56f) { ys.add(yv); yv += 0.004f }
-            while (yv < 0.775f) { ys.add(yv); yv += 0.02f }
+            while (yv < 0.775f) { ys.add(yv); yv += 0.012f }
             ys.add(0.775f)
             val pos = ArrayList<Offset>(xs.size * ys.size)
             val tex = ArrayList<Offset>(xs.size * ys.size)
@@ -239,24 +279,32 @@ fun SloshBg() {
                     )
                 }
             }
-            // 4) gotas derramadas
+            // 4) liquido que se sale por el borde
             for (i in 0 until 36) {
                 val o = i * 6
-                val life = s.d[o + 4]
-                if (life > 0f) {
+                if (s.d[o + 4] > 0f) {
                     val c = Offset(px(s.d[o]), py(s.d[o + 1]))
-                    val r = s.d[o + 5] * u * (0.6f + 0.4f * life)
-                    drawCircle(Color(0xFFC8782A).copy(alpha = life.coerceIn(0f, 1f) * 0.9f), r, c)
-                    drawCircle(Color.White.copy(alpha = life.coerceIn(0f, 1f) * 0.6f), r * 0.3f, Offset(c.x - r * 0.3f, c.y - r * 0.3f))
+                    val r = s.d[o + 5] * u
+                    val tail = Offset(c.x - s.d[o + 2] * 0.02f * bw * sc * 4f, c.y - s.d[o + 3] * 0.02f * bh * sc * 4f)
+                    drawLine(Color(0xFFB9661F), tail, c, strokeWidth = r * 2f, cap = androidx.compose.ui.graphics.StrokeCap.Round, alpha = 0.92f)
+                    drawLine(Color(0xFFFFD9A0), Offset(tail.x - r * 0.3f, tail.y - r * 0.2f), Offset(c.x - r * 0.3f, c.y - r * 0.3f), strokeWidth = r * 0.6f, cap = androidx.compose.ui.graphics.StrokeCap.Round, alpha = 0.55f)
                 }
             }
-            // 5) charquito en la mesa
+            // 5) charco en la mesa
             if (s.puddle > 0.01f) {
+                val p = s.puddle.coerceAtMost(1f)
+                val cxp = px(0.5f)
+                val cyp = py(0.805f)
+                val wp = (0.5f + 0.45f * p) * bw * sc
+                val hp = (0.014f + 0.02f * p) * bh * sc
                 drawOval(
-                    Color(0xFFB8651E).copy(alpha = 0.55f * s.puddle.coerceAtMost(1f)),
-                    topLeft = Offset(px(0.20f), py(0.775f)),
-                    size = androidx.compose.ui.geometry.Size((0.62f * bw * sc), 26f * u * (0.5f + s.puddle)),
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0xCC9A4A14).copy(alpha = 0.75f * p.coerceAtLeast(0.3f)), Color.Transparent),
+                        center = Offset(cxp, cyp), radius = wp / 2f,
+                    ),
+                    topLeft = Offset(cxp - wp / 2f, cyp - hp), size = androidx.compose.ui.geometry.Size(wp, hp * 2f),
                 )
+                drawOval(Color(0xFFFFD9A0).copy(alpha = 0.18f * p), topLeft = Offset(cxp - wp * 0.25f, cyp - hp * 0.35f), size = androidx.compose.ui.geometry.Size(wp * 0.35f, hp * 0.35f))
             }
         }
     }
