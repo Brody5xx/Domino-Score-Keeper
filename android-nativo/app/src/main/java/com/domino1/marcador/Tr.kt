@@ -2,6 +2,21 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "Rendimiento" to arrayOf("Desempenho", "Performance", "Prestazioni"),
+    "Efectos completos" to arrayOf("Efeitos completos", "Effets complets", "Effetti completi"),
+    "Menos efectos" to arrayOf("Menos efeitos", "Moins d'effets", "Meno effetti"),
+    "Menos efectos apaga fondos y luces animadas para ahorrar batería." to arrayOf("Menos efeitos desliga fundos e luzes animadas para economizar bateria.", "Moins d'effets désactive les fonds et lumières animés pour économiser la batterie.", "Meno effetti spegne sfondi e luci animate per risparmiare batteria."),
+    "Bienvenido a DOMINO #1" to arrayOf("Bem-vindo ao DOMINO #1", "Bienvenue dans DOMINO #1", "Benvenuto in DOMINO #1"),
+    "Lleva el marcador de tus partidas de forma fácil y bonita." to arrayOf("Acompanhe o placar das suas partidas de forma fácil e bonita.", "Suis le score de tes parties simplement et joliment.", "Tieni il punteggio delle tue partite in modo facile e bello."),
+    "Anota rápido" to arrayOf("Anote rápido", "Note vite", "Segna in fretta"),
+    "Toca + para sumar puntos. Crea tus propios botones con los puntos que quieras." to arrayOf("Toque em + para somar pontos. Crie seus próprios botões com os pontos que quiser.", "Touche + pour ajouter des points. Crée tes propres boutons avec les points de ton choix.", "Tocca + per aggiungere punti. Crea i tuoi pulsanti con i punti che vuoi."),
+    "Habla con la app" to arrayOf("Fale com o app", "Parle à l'app", "Parla con l'app"),
+    "Activa el micrófono y dile tus anotaciones por voz. Te entiende y te responde." to arrayOf("Ative o microfone e diga suas anotações por voz. Ele entende e responde.", "Active le micro et dicte tes points à la voix. Elle te comprend et te répond.", "Attiva il microfono e detta i punti a voce. Ti capisce e ti risponde."),
+    "Estadísticas y logros" to arrayOf("Estatísticas e conquistas", "Statistiques et succès", "Statistiche e traguardi"),
+    "Mira tus récords y rachas, desbloquea logros y comparte tus resultados." to arrayOf("Veja seus recordes e sequências, desbloqueie conquistas e compartilhe resultados.", "Vois tes records et séries, débloque des succès et partage tes résultats.", "Guarda record e serie, sblocca traguardi e condividi i risultati."),
+    "Omitir" to arrayOf("Pular", "Passer", "Salta"),
+    "Siguiente" to arrayOf("Próximo", "Suivant", "Avanti"),
+    "Empezar" to arrayOf("Começar", "Commencer", "Inizia"),
     "Sonido de fichas" to arrayOf("Som das peças", "Son des dominos", "Suono delle tessere"),
     "Sí" to arrayOf("Sim", "Oui", "Sì"),
     "No" to arrayOf("Não", "Non", "No"),

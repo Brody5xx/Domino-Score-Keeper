@@ -163,7 +163,8 @@ val InterFont = androidx.compose.ui.text.font.FontFamily(
 
 /** Sonidos: 8 melodias sintetizadas + archivos de audio elegidos por el usuario. */
 object Sfx {
-    val NAMES = listOf("Ding", "Pop", "Arpa", "Campana", "Magia", "Láser", "Fanfarria", "Victoria")
+    val NAMES = listOf("Ding", "Pop", "Arpa", "Campana", "Magia", "Láser", "Fanfarria", "Victoria", "Aplauso")
+    @Volatile var lastWinAt = 0L
     const val DEFAULT_ADD = "tone:0"
     const val DEFAULT_WIN = "tone:6"
     const val DEFAULT_SHUTOUT = "tone:7"
@@ -184,7 +185,27 @@ object Sfx {
     private var last: android.media.AudioTrack? = null
     private var mp: android.media.MediaPlayer? = null
 
+    private fun applause(): ShortArray {
+        val n = (RATE * 2.4).toInt()
+        val buf = FloatArray(n)
+        val rnd = java.util.Random(5)
+        val burst = (RATE * 0.035).toInt()
+        for (c in 0 until 190) {
+            var t0 = rnd.nextDouble() * 2.2
+            val env = Math.sin(Math.PI * t0 / 2.2)
+            if (rnd.nextDouble() > 0.25 + 0.75 * env) continue
+            val st = (t0 * RATE).toInt()
+            val amp = 0.25f + rnd.nextFloat() * 0.5f
+            for (k in 0 until burst) {
+                if (st + k >= n) break
+                buf[st + k] += ((rnd.nextFloat() * 2f - 1f) * amp * Math.exp(-k / (RATE * 0.009)).toFloat())
+            }
+        }
+        return ShortArray(n) { (buf[it].coerceIn(-1f, 1f) * Short.MAX_VALUE * 0.7f).toInt().toShort() }
+    }
+
     private fun synth(i: Int): ShortArray = cache.getOrPut(i) {
+        if (i >= MEL.size) return@getOrPut applause()
         val out = ArrayList<Short>()
         var phase = 0.0
         for ((f0, f1, ms) in MEL[i]) {
@@ -203,7 +224,7 @@ object Sfx {
 
     private fun playTone(i: Int) {
         try {
-            val data = synth(i.coerceIn(0, MEL.size - 1))
+            val data = synth(i.coerceIn(0, MEL.size))
             last?.release()
             val tr = android.media.AudioTrack.Builder()
                 .setAudioAttributes(
@@ -244,6 +265,7 @@ object Sfx {
 
     /** spec: "off", "tone:N" o "file:/ruta". */
     fun play(spec: String) {
+        if (spec.startsWith("tone:") && spec.removePrefix("tone:").toIntOrNull() in listOf(6, 7, 8)) lastWinAt = System.currentTimeMillis()
         when {
             spec.startsWith("tone:") -> playTone(spec.removePrefix("tone:").toIntOrNull() ?: 0)
             spec.startsWith("file:") -> playFile(spec.removePrefix("file:"))
@@ -254,7 +276,7 @@ object Sfx {
 
     fun spec(s: GameState, playerId: String, event: String): String =
         s.teamSounds["$playerId:$event"] ?: when (event) {
-            "win" -> DEFAULT_WIN
+            "win" -> listOf("tone:6", "tone:7", "tone:8", "tone:4")[((playerId.removePrefix("p").toIntOrNull() ?: 1) - 1).coerceAtLeast(0) % 4]
             "shutout" -> DEFAULT_SHUTOUT
             else -> DEFAULT_ADD
         }
@@ -355,4 +377,8 @@ object TileSound {
             last = tr
         } catch (_: Throwable) {}
     }
+}
+
+object Perf {
+    var low by androidx.compose.runtime.mutableStateOf(false)
 }

@@ -385,6 +385,13 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     Row {
                     }
                 }
+                Section(tx(s.lang, "Rendimiento", "Performance")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "Efectos completos", "Full effects"), !s.lowFx) { vm.setLowFx(false) }
+                        SettingChip(tx(s.lang, "Menos efectos", "Fewer effects"), s.lowFx) { vm.setLowFx(true) }
+                    }
+                    Text(tx(s.lang, "Menos efectos apaga fondos y luces animadas para ahorrar batería.", "Fewer effects turns off animated backgrounds and lights to save battery."), color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                }
                 Section(tx(s.lang, "Sonido de fichas", "Tile sound")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingChip(tx(s.lang, "Sí", "On"), s.tapSound) { vm.setTapSound(true) }

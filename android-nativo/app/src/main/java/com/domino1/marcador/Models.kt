@@ -55,6 +55,8 @@ data class GameState(
     val savedPlayers: List<String> = emptyList(),
     val soundOn: Boolean = true,
     val tapSound: Boolean = true,
+    val lowFx: Boolean = false,
+    val welcomeSeen: Boolean = false,
     val teamSounds: Map<String, String> = emptyMap(),
     val customSounds: List<CustomSound> = emptyList(),
     val colorTheme: String = "classic",
@@ -133,6 +135,8 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("savedPlayers", JSONArray(savedPlayers))
     .put("soundOn", soundOn)
     .put("tapSound", tapSound)
+    .put("lowFx", lowFx)
+    .put("welcomeSeen", welcomeSeen)
     .put("colorTheme", colorTheme)
     .put("voiceOn", voiceOn)
     .put("wakeWord", wakeWord)
@@ -203,6 +207,8 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         textSize = o.optString("textSize", "medium").let { if (it in listOf("small", "medium", "large")) it else "medium" },
         soundOn = o.optBoolean("soundOn", true),
         tapSound = o.optBoolean("tapSound", true),
+        lowFx = o.optBoolean("lowFx", false),
+        welcomeSeen = o.optBoolean("welcomeSeen", false),
         colorTheme = o.optString("colorTheme", "classic").let { if (it in PALETTES.keys) it else "classic" },
         voiceOn = o.optBoolean("voiceOn", false),
         aiOn = o.optBoolean("aiOn", true),

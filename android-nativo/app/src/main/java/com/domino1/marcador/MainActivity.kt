@@ -28,10 +28,12 @@ class MainActivity : ComponentActivity() {
         Voice.init(applicationContext)
         C.pal = PALETTES.getValue(gameVm.state.value.colorTheme)
         tapSoundOn = gameVm.state.value.tapSound
+        Perf.low = gameVm.state.value.lowFx
         lifecycleScope.launch {
             gameVm.state.collect {
                 C.pal = PALETTES.getValue(it.colorTheme)
                 tapSoundOn = it.tapSound
+                Perf.low = it.lowFx
                 val bars = if (C.pal.light) SystemBarStyle.light(0x00FFFFFF, 0x00FFFFFF) else SystemBarStyle.dark(0xFF0F0F14.toInt())
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }

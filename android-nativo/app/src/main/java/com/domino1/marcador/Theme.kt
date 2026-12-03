@@ -141,7 +141,7 @@ fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", mo
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-            AnimatedBg("embers")
+            if (!Perf.low) AnimatedBg("embers")
             return@Box
         }
         if (theme == "aurora" || theme == "stars" || theme == "embers") {
@@ -270,12 +270,21 @@ private fun VideoBg(path: String, fit: String) {
 
 @Composable
 private fun AnimatedBg(kind: String) {
-    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
-    val t by tr.animateFloat(
-        0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(20000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "bgt",
-    )
+    if (Perf.low) {
+        BgCanvas(kind, 0.3f)
+    } else {
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
+        val t by tr.animateFloat(
+            0f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(20000, easing = androidx.compose.animation.core.LinearEasing)),
+            label = "bgt",
+        )
+        BgCanvas(kind, t)
+    }
+}
+
+@Composable
+private fun BgCanvas(kind: String, t: Float) {
     Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height

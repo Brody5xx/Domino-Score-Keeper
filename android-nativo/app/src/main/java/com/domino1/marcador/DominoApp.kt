@@ -365,6 +365,14 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             }
         }
     }
+    var prevWin3 by remember { mutableStateOf(winCount) }
+    LaunchedEffect(winCount) {
+        if (winCount > prevWin3 && tutStep == null && real.soundOn && System.currentTimeMillis() - Sfx.lastWinAt > 2000) {
+            val w = glow.firstOrNull()
+            if (w != null) Sfx.play(Sfx.spec(real, w, "win"))
+        }
+        prevWin3 = winCount
+    }
     var prevWin2 by remember { mutableStateOf(winCount) }
     LaunchedEffect(winCount) {
         if (winCount > prevWin2 && assistant.active && tutStep == null) {
@@ -457,7 +465,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
         DominoBackground(s.bgTheme, s.customBgUri, s.bgFit)
-        if (confetti && tutStep == null) Box(Modifier.fillMaxSize().zIndex(6f)) { FallingDominoes(); Confetti() }
+        if (confetti && tutStep == null) Box(Modifier.fillMaxSize().zIndex(6f)) { if (!Perf.low) FallingDominoes(); Confetti() }
         androidx.compose.animation.AnimatedVisibility(
             visible = recordPts != null && tutStep == null,
             enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
@@ -905,6 +913,9 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             )
         }
 
+        if (!real.welcomeSeen && tutStep == null) {
+            Box(Modifier.fillMaxSize().zIndex(20f)) { WelcomeScreen(real.lang) { vm.setWelcomeSeen() } }
+        }
         if (showAssistHelp) AssistantHelpDialog(s.lang, s.wakeWord) { showAssistHelp = false }
 
         restartMesaIdx?.let { idx ->
@@ -1078,12 +1089,12 @@ private fun PlayerCard(
     Column(
         modifier
             .graphicsLayer {
-                translationY = (-8f - 4f * bob) * density * liftF
+                translationY = (if (Perf.low) -8f else -8f - 4f * bob) * density * liftF
                 scaleX = 1f + 0.02f * liftF
                 scaleY = 1f + 0.02f * liftF
             }
             .drawBehind {
-                if (liftF > 0.01f) {
+                if (!Perf.low && liftF > 0.01f) {
                     val cr = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx())
                     for (i in 1..6) {
                         val grow = i * 3.5f
@@ -1100,7 +1111,9 @@ private fun PlayerCard(
             .clip(shape)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), Color(0xB3000000))))
             .then(
-                if (leading) {
+                if (leading && Perf.low) {
+                    Modifier.border(2.dp, (if (C.pal.light) Color(0xFFFFB300) else Color.White).copy(alpha = 0.85f), shape)
+                } else if (leading) {
                     val hot = if (C.pal.light) Color(0xFFFFB300) else Color.White
                     val stops = (0..16).map { i ->
                         val c = kotlin.math.cos(6.2831855f * (i / 16f - spin))
@@ -1112,7 +1125,7 @@ private fun PlayerCard(
             )
             .drawWithContent {
                 drawContent()
-                if (liftF > 0.01f) {
+                if (!Perf.low && liftF > 0.01f) {
                     val gold = Color(0xFFFFD54A)
                     // Destello diagonal que cruza la tarjeta de vez en cuando
                     val q = (fall * 3f) % 1f
