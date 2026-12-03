@@ -230,6 +230,29 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         return s.players.getOrNull(if (i % 2 == 0) i + 1 else i - 1)
     }
 
+    fun turnLabelFor(id: String): String? =
+        if (s.turnSeconds > 0 && tutStep == null) {
+            if (turnOwner == id) turnLabel(turnEnd - turnNow) else if (turnExpired == id) "0:00" else turnLabel(s.turnSeconds * 1000L)
+        } else null
+
+    fun turnPhaseFor(id: String): Int = when {
+        turnExpired == id -> 3
+        turnOwner == id -> if (turnEnd - turnNow <= 10_000) 2 else 1
+        else -> 0
+    }
+
+    fun turnClick(id: String) {
+        if (turnExpired == id) turnExpired = null
+        else if (turnOwner == id) turnOwner = null
+        else {
+            turnExpired = null
+            turnOwner = id
+            turnEnd = android.os.SystemClock.elapsedRealtime() + s.turnSeconds * 1000L
+            turnNow = android.os.SystemClock.elapsedRealtime()
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
     @Composable
     fun card(p: Player, modifier: Modifier) {
         val list = s.entries.withIndex().filter { it.value.playerId == p.id }
@@ -242,25 +265,9 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             glow = p.id in glow,
             t = t,
             modifier = modifier,
-            turnLabel = if (s.turnSeconds > 0 && tutStep == null) {
-                if (turnOwner == p.id) turnLabel(turnEnd - turnNow) else if (turnExpired == p.id) "0:00" else turnLabel(s.turnSeconds * 1000L)
-            } else null,
-            turnPhase = when {
-                turnExpired == p.id -> 3
-                turnOwner == p.id -> if (turnEnd - turnNow <= 10_000) 2 else 1
-                else -> 0
-            },
-            onTurn = {
-                if (turnExpired == p.id) turnExpired = null
-                else if (turnOwner == p.id) turnOwner = null
-                else {
-                    turnExpired = null
-                    turnOwner = p.id
-                    turnEnd = android.os.SystemClock.elapsedRealtime() + s.turnSeconds * 1000L
-                    turnNow = android.os.SystemClock.elapsedRealtime()
-                }
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            },
+            turnLabel = turnLabelFor(p.id),
+            turnPhase = turnPhaseFor(p.id),
+            onTurn = { turnClick(p.id) },
             onRename = { renameFor = p.id },
             onAdd = { addFor = p.id },
             onEdit = { editing = it },
@@ -543,6 +550,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 },
                 quick = s.quickButtons,
                 onCreateQuick = { n, v -> vm.addQuickButton(n, v) },
+                onEditQuick = { id, n, v -> vm.editQuickButton(id, n, v) },
+                onDeleteQuick = { id -> vm.removeQuickButton(id) },
                 onQuick = { qb, both, whoDid ->
                     vm.addEntry(addPlayer.id, qb.points, true, false, whoDid, qb.name)
                     if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, qb.points, true, false, "", qb.name) }
@@ -632,7 +641,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         }
 
         if (showBig) {
-            BigScoreDialog(s, t) { showBig = false }
+            BigScoreDialog(s, t, ::turnLabelFor, ::turnPhaseFor, ::turnClick) { showBig = false }
         }
 
         if (showHistory) {
@@ -1013,6 +1022,7 @@ private fun BoxCheckRow(text: String, checked: Boolean, onChange: (Boolean) -> U
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun AddDialog(
     color: Color,
@@ -1026,6 +1036,8 @@ private fun AddDialog(
     onAdd: (Int, Boolean, Boolean, String) -> Unit,
     quick: List<QuickButton>,
     onCreateQuick: (String, Int) -> Unit,
+    onEditQuick: (String, String, Int) -> Unit,
+    onDeleteQuick: (String) -> Unit,
     onQuick: (QuickButton, Boolean, String) -> Unit,
     onTie: (Boolean) -> Unit,
 ) {
@@ -1034,6 +1046,8 @@ private fun AddDialog(
     var both by remember { mutableStateOf(false) }
     var who by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
+    var editId by remember { mutableStateOf<String?>(null) }
+    val hapticFb = LocalHapticFeedback.current
     var qName by remember { mutableStateOf("") }
     var qPts by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -1125,10 +1139,16 @@ private fun AddDialog(
                 quick.forEach { qb ->
                     Row(
                         Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, Color(0xFF22C55E), RoundedCornerShape(50))
-                            .hClickable(bounce = true) {
-                                onQuick(qb, both, who)
-                                if (text.isBlank()) onDismiss()
-                            }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            .combinedClickable(
+                                onClick = {
+                                    onQuick(qb, both, who)
+                                    if (text.isBlank()) onDismiss()
+                                },
+                                onLongClick = {
+                                    hapticFb.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    editId = qb.id; qName = qb.name; qPts = qb.points.toString(); creating = true
+                                },
+                            ).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(qb.name, color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -1138,7 +1158,7 @@ private fun AddDialog(
                 }
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).border(1.dp, C.muted, RoundedCornerShape(50))
-                        .hClickable(bounce = true) { qName = ""; qPts = ""; creating = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        .hClickable(bounce = true) { editId = null; qName = ""; qPts = ""; creating = true }.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Fi.Plus, null, tint = C.muted, modifier = Modifier.size(14.dp))
@@ -1146,11 +1166,15 @@ private fun AddDialog(
                     Text(tx(t.lang, "Agregar botón", "Add button"), color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
+            if (quick.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(tx(t.lang, "Mantén presionado un botón para editarlo o borrarlo", "Press and hold a button to edit or delete it"), color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp)
+            }
             if (creating) {
                 AlertDialog(
                     onDismissRequest = { creating = false },
                     containerColor = C.card,
-                    title = { Text(tx(t.lang, "Nuevo botón rápido", "New quick button"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+                    title = { Text(if (editId == null) tx(t.lang, "Nuevo botón rápido", "New quick button") else tx(t.lang, "Editar botón", "Edit button"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedTextField(
@@ -1169,11 +1193,23 @@ private fun AddDialog(
                     confirmButton = {
                         TextButton(onClick = {
                             val v = qPts.toIntOrNull()
-                            if (qName.isNotBlank() && v != null && v > 0) onCreateQuick(qName, v)
+                            if (qName.isNotBlank() && v != null && v > 0) {
+                                val id = editId
+                                if (id == null) onCreateQuick(qName, v) else onEditQuick(id, qName, v)
+                            }
                             creating = false
                         }) { Text(t.save, color = C.primary, fontWeight = FontWeight.Bold) }
                     },
-                    dismissButton = { TextButton(onClick = { creating = false }) { Text(t.cancel, color = C.fg) } },
+                    dismissButton = {
+                        Row {
+                            if (editId != null) {
+                                TextButton(onClick = { editId?.let(onDeleteQuick); creating = false }) {
+                                    Text(tx(t.lang, "Borrar", "Delete"), color = C.destructive, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            TextButton(onClick = { creating = false }) { Text(t.cancel, color = C.fg) }
+                        }
+                    },
                 )
             }
             Spacer(Modifier.height(10.dp))

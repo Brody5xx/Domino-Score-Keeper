@@ -38,7 +38,11 @@ import androidx.compose.ui.window.DialogProperties
 
 /** Marcador gigante para ver desde lejos. */
 @Composable
-fun BigScoreDialog(s: GameState, t: Str, onClose: () -> Unit) {
+fun BigScoreDialog(
+    s: GameState, t: Str,
+    turnLabelOf: (String) -> String?, turnPhaseOf: (String) -> Int, onTurn: (String) -> Unit,
+    onClose: () -> Unit,
+) {
     val totals = computeTotals(s.entries)
     val groups = if (s.mesas > 0) s.players.chunked(2) else listOf(s.players.take(2))
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -75,6 +79,16 @@ fun BigScoreDialog(s: GameState, t: Str, onClose: () -> Unit) {
                                             translatePlayerName(p.name, t), color = col, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                                         )
+                                    }
+                                    val tl = turnLabelOf(p.id)
+                                    if (tl != null) {
+                                        val ph = turnPhaseOf(p.id)
+                                        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                                        Box(
+                                            Modifier.clip(RoundedCornerShape(12.dp))
+                                                .background(when (ph) { 1 -> col; 2 -> Color(0xFFF59E0B); 3 -> C.destructive; else -> col.copy(alpha = 0.18f) })
+                                                .hClickable { onTurn(p.id) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                                        ) { Text(tl, color = when (ph) { 0 -> col; 3 -> Color.White; else -> Color.Black }, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
                                     }
                                     androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
                                     Text(

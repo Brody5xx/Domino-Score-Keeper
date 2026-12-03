@@ -191,6 +191,12 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
         else s.copy(quickButtons = s.quickButtons + QuickButton(newId(), n, points.coerceAtMost(9999)))
     }
 
+    fun editQuickButton(id: String, name: String, points: Int) = update { s ->
+        val n = name.trim().take(20)
+        if (n.isEmpty() || points <= 0) s
+        else s.copy(quickButtons = s.quickButtons.map { if (it.id == id) it.copy(name = n, points = points.coerceAtMost(9999)) else it })
+    }
+
     fun removeQuickButton(id: String) = update { s -> s.copy(quickButtons = s.quickButtons.filter { it.id != id }) }
 
     fun setTurnSeconds(sec: Int) = update { s -> s.copy(turnSeconds = sec.coerceIn(0, 3600)) }
