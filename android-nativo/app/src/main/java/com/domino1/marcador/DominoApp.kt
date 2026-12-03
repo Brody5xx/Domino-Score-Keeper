@@ -33,10 +33,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -517,7 +519,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         .background(if (assistant.active) C.primary.copy(alpha = 0.18f) else C.card)
                         .border(if (assistant.active) 2.dp else 1.dp, if (assistant.active) C.primary else C.border, RoundedCornerShape(10.dp))
                         .pointerInput(Unit) {
-                            androidx.compose.foundation.gestures.detectTapGestures(
+                            detectTapGestures(
                                 onTap = {
                                     if (assistant.active) assistant.stop()
                                     else if (androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { turnBeep(false); assistant.start() }
@@ -1616,7 +1618,7 @@ private fun RenameDialog(
                                         .background(if (used) accent.copy(alpha = 0.22f) else C.input)
                                         .border(1.dp, if (used) accent else C.border, RoundedCornerShape(20.dp))
                                         .pointerInput(nm, m1, m2) {
-                                            androidx.compose.foundation.gestures.detectTapGestures(
+                                            detectTapGestures(
                                                 onTap = { if (m1.isBlank()) m1 = nm else if (m2.isBlank() || !m2.equals(nm, true)) m2 = nm },
                                                 onLongPress = { onRemoveSaved(nm) },
                                             )
