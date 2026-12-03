@@ -175,6 +175,41 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
         }
     }
 
+    var askQuick by remember { mutableStateOf(false) }
+    var qName by remember { mutableStateOf("") }
+    var qPts by remember { mutableStateOf("") }
+    if (askQuick) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askQuick = false },
+            containerColor = C.card,
+            title = { Text(tx(s.lang, "Nuevo botón rápido", "New quick button"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = qName, onValueChange = { qName = it.take(20) }, singleLine = true,
+                        placeholder = { Text(tx(s.lang, "Nombre (ej. Capicúa)", "Name (e.g. Capicua)"), color = C.muted) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 18.sp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.primary, unfocusedBorderColor = C.border, cursorColor = C.primary),
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = qPts, onValueChange = { v -> qPts = v.filter { it.isDigit() }.take(4) }, singleLine = true,
+                        placeholder = { Text(tx(s.lang, "Puntos (ej. 25)", "Points (e.g. 25)"), color = C.muted) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 18.sp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.primary, unfocusedBorderColor = C.border, cursorColor = C.primary),
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val v = qPts.toIntOrNull()
+                    if (qName.isNotBlank() && v != null && v > 0) vm.addQuickButton(qName, v)
+                    askQuick = false
+                }) { Text(t.save, color = C.primary, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askQuick = false }) { Text(t.cancel, color = C.fg) } },
+        )
+    }
     var askTurn by remember { mutableStateOf(false) }
     var turnText by remember { mutableStateOf("") }
     if (askTurn) {
@@ -380,6 +415,31 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     )
                     Row {
                     }
+                }
+                Section(tx(s.lang, "Botones rápidos de puntos", "Quick point buttons")) {
+                    s.quickButtons.forEach { qb ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(start = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(qb.name, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text("+${qb.points}", color = C.primary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            Box(Modifier.size(44.dp).hClickable { vm.removeQuickButton(qb.id) }, contentAlignment = Alignment.Center) {
+                                Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "+ Agregar botón", "+ Add button"), false) { qName = ""; qPts = ""; askQuick = true }
+                        SettingChip(tx(s.lang, "Ejemplo: Rep. Dominicana", "Example: Dominican Rep."), false) {
+                            if (s.quickButtons.none { it.name == "Capicúa" }) vm.addQuickButton("Capicúa", 25)
+                            if (s.quickButtons.none { it.name == "Paso a la redonda" }) vm.addQuickButton("Paso a la redonda", 25)
+                        }
+                    }
+                    Text(
+                        tx(s.lang, "Cada país tiene sus reglas: crea tus botones con el nombre y los puntos. Salen en el panel de anotar y, al tocarlos, suman sus puntos como extras.", "Every country has its own rules: create buttons with a name and points. They show in the scoring panel and add their points as extras when tapped."),
+                        color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
                 Section(tx(s.lang, "Tiempo por turno", "Turn time")) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

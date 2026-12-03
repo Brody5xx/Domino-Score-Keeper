@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -338,8 +339,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         .hClickable { Voice.speak(dictateText(s, t), s.lang) },
                     contentAlignment = Alignment.Center,
                 ) { Icon(VolumeIcon, null, tint = C.primary, modifier = Modifier.size(20.dp)) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.width(38.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
                     Box(
                         Modifier.tutTag("trophy").size(38.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (tournamentOn) C.primary.copy(alpha = 0.10f) else C.card)
@@ -539,6 +540,18 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     addFor = null
+                },
+                quick = s.quickButtons,
+                onQuick = { qb, both, whoDid ->
+                    vm.addEntry(addPlayer.id, qb.points, true, false, whoDid, qb.name)
+                    if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, qb.points, true, false, "", qb.name) }
+                    if (real.soundOn) {
+                        val before = totals[addPlayer.id] ?: 0
+                        val won = before + qb.points >= s.target && before < s.target
+                        val rivalTotal = partnerOf(addPlayer.id)?.let { totals[it.id] ?: 0 }
+                        Sfx.play(Sfx.spec(real, addPlayer.id, if (won && rivalTotal == 0) "shutout" else if (won) "win" else "add"))
+                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
                 onTie = { both ->
                     vm.addEntry(addPlayer.id, 0, false, true)
@@ -890,9 +903,9 @@ private fun EntryRow(
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 SimpleFlow(Modifier.weight(1f), 6.dp, 2.dp) {
                     Text("$num", color = gray, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(min = 16.dp))
-                    if (e.extra) {
+                    if (e.extra || e.label.isNotBlank()) {
                         Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0x2022C55E)).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                            Text(t.extraLabel, color = Color(0xFF22C55E), fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, style = TinyStyle)
+                            Text(if (e.label.isNotBlank()) e.label else t.extraLabel, color = Color(0xFF22C55E), fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, style = TinyStyle)
                         }
                     }
                     if (e.tie || e.points == 0) {
@@ -1010,6 +1023,8 @@ private fun AddDialog(
     t: Str,
     onDismiss: () -> Unit,
     onAdd: (Int, Boolean, Boolean, String) -> Unit,
+    quick: List<QuickButton>,
+    onQuick: (QuickButton, Boolean, String) -> Unit,
     onTie: (Boolean) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
@@ -1098,6 +1113,27 @@ private fun AddDialog(
             Spacer(Modifier.height(10.dp))
             if (hasPartner) BoxCheckRow(t.forBoth, both) { both = it }
             BoxCheckRow(t.extraToggle, extra) { extra = it }
+            if (quick.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(tx(t.lang, "Botones rápidos", "Quick buttons"), color = C.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                SimpleFlow(Modifier.fillMaxWidth(), 8.dp, 8.dp) {
+                    quick.forEach { qb ->
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, Color(0xFF22C55E), RoundedCornerShape(50))
+                                .hClickable(bounce = true) {
+                                    onQuick(qb, both, who)
+                                    if (text.isBlank()) onDismiss()
+                                }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(qb.name, color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Spacer(Modifier.width(6.dp))
+                            Text("+${qb.points}", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(1.dp, C.border, RoundedCornerShape(50))

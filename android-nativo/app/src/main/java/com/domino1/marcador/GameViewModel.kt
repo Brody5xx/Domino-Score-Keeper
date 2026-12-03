@@ -84,9 +84,9 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun newId() = System.currentTimeMillis().toString() + UUID.randomUUID().toString().take(6)
 
-    fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean, by: String = "") = update { s ->
+    fun addEntry(playerId: String, points: Int, extra: Boolean, tie: Boolean, by: String = "", label: String = "") = update { s ->
         s.copy(
-            entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie, by = by),
+            entries = s.entries + ScoreEntry(newId(), playerId, points, extra = extra, tie = tie, by = by, label = label),
             timerStart = if (s.entries.isEmpty() && s.timerStart == 0L) System.currentTimeMillis() else s.timerStart,
         )
     }
@@ -184,6 +184,14 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setBgTheme(theme: String) = update { s -> if (theme in BG_THEMES) s.copy(bgTheme = theme) else s }
 
     fun setColorTheme(id: String) = update { s -> if (id in PALETTES.keys) s.copy(colorTheme = id) else s }
+
+    fun addQuickButton(name: String, points: Int) = update { s ->
+        val n = name.trim().take(20)
+        if (n.isEmpty() || points <= 0 || s.quickButtons.size >= 24) s
+        else s.copy(quickButtons = s.quickButtons + QuickButton(newId(), n, points.coerceAtMost(9999)))
+    }
+
+    fun removeQuickButton(id: String) = update { s -> s.copy(quickButtons = s.quickButtons.filter { it.id != id }) }
 
     fun setTurnSeconds(sec: Int) = update { s -> s.copy(turnSeconds = sec.coerceIn(0, 3600)) }
 

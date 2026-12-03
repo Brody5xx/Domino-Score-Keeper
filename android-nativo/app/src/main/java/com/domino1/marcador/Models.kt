@@ -10,6 +10,8 @@ val PLAYER_COLORS = listOf(
 
 val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "custom")
 
+data class QuickButton(val id: String, val name: String, val points: Int)
+
 data class CustomSound(val id: String, val name: String, val path: String)
 
 data class Player(val id: String, val name: String, val color: String, val members: List<String> = emptyList())
@@ -25,6 +27,7 @@ data class ScoreEntry(
     val recovered: Boolean = false,
     val history: List<Int> = emptyList(),
     val by: String = "",
+    val label: String = "",
 )
 
 data class PreviousGame(
@@ -58,6 +61,7 @@ data class GameState(
     val timerStart: Long = 0,
     val statsResetAt: Long = 0,
     val turnSeconds: Int = 0,
+    val quickButtons: List<QuickButton> = emptyList(),
 ) {
     companion object {
         fun default(lang: String) = GameState(
@@ -100,6 +104,7 @@ private fun ScoreEntry.toJson(): JSONObject {
     if (recovered) o.put("recovered", true)
     if (history.isNotEmpty()) o.put("history", JSONArray(history))
     if (by.isNotBlank()) o.put("by", by)
+    if (label.isNotBlank()) o.put("label", label)
     return o
 }
 
@@ -126,6 +131,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("timerStart", timerStart)
     .put("statsResetAt", statsResetAt)
     .put("turnSeconds", turnSeconds)
+    .put("quickButtons", JSONArray(quickButtons.map { JSONObject().put("id", it.id).put("name", it.name).put("points", it.points) }))
     .put("customSounds", JSONArray(customSounds.map { JSONObject().put("id", it.id).put("name", it.name).put("path", it.path) }))
     .put("teamSounds", JSONObject(teamSounds as Map<*, *>))
     .put("previousGames", JSONArray(previousGames.map { it.toJson() }))
@@ -149,6 +155,7 @@ private fun parseEntry(o: JSONObject): ScoreEntry {
         recovered = o.optBoolean("recovered", false),
         history = hist,
         by = o.optString("by", ""),
+        label = o.optString("label", ""),
     )
 }
 
@@ -189,6 +196,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         timerStart = o.optLong("timerStart", 0),
         statsResetAt = o.optLong("statsResetAt", 0),
         turnSeconds = o.optInt("turnSeconds", 0).coerceIn(0, 3600),
+        quickButtons = o.optJSONArray("quickButtons").mapObjects { QuickButton(it.optString("id"), it.optString("name"), it.optInt("points")) }.filter { it.name.isNotBlank() && it.points > 0 },
         customSounds = o.optJSONArray("customSounds")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { CustomSound(it.optString("id"), it.optString("name"), it.optString("path")) } }
         } ?: emptyList(),

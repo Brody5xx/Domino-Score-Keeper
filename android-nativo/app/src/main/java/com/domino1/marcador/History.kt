@@ -299,7 +299,7 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                             textDecoration = if (e.deleted) TextDecoration.LineThrough else null, modifier = Modifier.width(56.dp),
                         )
                         val tags = buildList {
-                            if (e.extra) add("Extras")
+                            if (e.label.isNotBlank()) add(e.label) else if (e.extra) add("Extras")
                             if (e.tie) add(L(lang, "Empate", "Tie"))
                             if (e.edited) add(L(lang, "Editado", "Edited") + (if (e.history.isNotEmpty()) " (" + e.history.joinToString("→") { "+$it" } + ")" else ""))
                             if (e.deleted) add(L(lang, "Borrado", "Deleted"))
