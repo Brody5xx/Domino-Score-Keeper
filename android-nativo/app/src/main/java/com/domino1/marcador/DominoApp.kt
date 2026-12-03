@@ -1102,40 +1102,41 @@ private fun PlayerCard(
             .drawWithContent {
                 if (liftF > 0.01f) {
                     val lx = size.width / 2f
-                    val pulse = 0.7f + 0.3f * leadA
-                    val len = size.height * 0.6f
-                    val sway = kotlin.math.sin(fall * 6.2831855f * 3f) * size.width * 0.025f
-                    val cone = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(lx - 7f, 0f); lineTo(lx + 7f, 0f)
-                        lineTo(lx + sway + size.width * 0.40f, len); lineTo(lx + sway - size.width * 0.40f, len); close()
-                    }
-                    drawPath(
-                        cone,
-                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(glowColor.copy(alpha = 0.26f * pulse * liftF), glowColor.copy(alpha = 0.08f * pulse * liftF), Color.Transparent),
-                            startY = 0f, endY = len,
-                        ),
-                    )
-                    for (k in -2..2) {
-                        val sw2 = kotlin.math.sin(fall * 6.2831855f * 2f + k) * size.width * 0.03f
-                        val ray = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(lx - 2f, 0f); lineTo(lx + 2f, 0f)
-                            lineTo(lx + sw2 + k * size.width * 0.17f + 10f, len * 0.9f); lineTo(lx + sw2 + k * size.width * 0.17f - 10f, len * 0.9f); close()
+                    val pulse = 0.75f + 0.25f * leadA
+                    val len = size.height * 0.62f
+                    val sway = kotlin.math.sin(fall * 6.2831855f * 2f) * size.width * 0.015f
+                    // Cono suave: varias capas anchas y muy tenues dan bordes difuminados
+                    for (i in 0 until 7) {
+                        val half = size.width * (0.14f + i * 0.07f)
+                        val cone = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(lx - 5f, 0f); lineTo(lx + 5f, 0f)
+                            lineTo(lx + sway + half, len); lineTo(lx + sway - half, len); close()
                         }
                         drawPath(
-                            ray,
+                            cone,
                             brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(glowColor.copy(alpha = 0.16f * pulse * liftF), Color.Transparent), startY = 0f, endY = len * 0.9f,
+                                listOf(glowColor.copy(alpha = 0.065f * pulse * liftF), glowColor.copy(alpha = 0.02f * pulse * liftF), Color.Transparent),
+                                startY = 0f, endY = len,
                             ),
                         )
                     }
                     drawCircle(
                         brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                            listOf(glowColor.copy(alpha = 0.55f * pulse * liftF), Color.Transparent), center = Offset(lx, 0f), radius = size.width * 0.16f,
+                            listOf(glowColor.copy(alpha = 0.45f * pulse * liftF), Color.Transparent), center = Offset(lx, 0f), radius = size.width * 0.13f,
                         ),
-                        radius = size.width * 0.16f, center = Offset(lx, 0f),
+                        radius = size.width * 0.13f, center = Offset(lx, 0f),
                     )
-                    drawOval(glowColor.copy(alpha = 0.9f * liftF), Offset(lx - 15f, 1f), androidx.compose.ui.geometry.Size(30f, 5f))
+                    // Particulas diminutas flotando dentro de la luz
+                    for (i in 0 until 26) {
+                        val u = (((i * 7919) % 1000) / 1000f - 0.5f) * 2f
+                        val sp = 0.35f + (i % 4) * 0.12f
+                        val py = (fall * sp * 2f + i * 0.0773f) % 1f
+                        val y = py * len
+                        val half = size.width * (0.05f + 0.40f * py)
+                        val x = lx + sway + u * half * 0.9f + kotlin.math.sin(fall * 6.2831855f * 3f + i) * 4f
+                        val a = (kotlin.math.sin(py * 3.1415927f) * (0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(fall * 6.2831855f * 4f + i * 1.7f))) * liftF).coerceIn(0f, 1f)
+                        drawCircle(Color.White.copy(alpha = 0.8f * a), radius = 0.9f + (i % 3) * 0.6f, center = Offset(x, y))
+                    }
                 }
                 drawContent()
                 if (liftF > 0.01f) {
