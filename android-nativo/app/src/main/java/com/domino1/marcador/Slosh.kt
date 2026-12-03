@@ -530,10 +530,10 @@ fun SloshBg() {
                         val tg = pm.getTangent(dd)
                         val nx = -tg.y; val ny = tg.x
                         val along = dd / len
-                        val wob = 1f + 0.42f * sin(along * 9f - s.t * 8f + shift) + 0.22f * sin(along * 21f - s.t * 14f + shift * 2f) + 0.06f * sin(along * 41f - s.t * 19f + shift)
+                        val wob = 1f + 0.16f * sin(along * 6f - s.t * 4.5f + shift) + 0.07f * sin(along * 13f - s.t * 7.5f + shift * 2f) + 0.06f * sin(along * 41f - s.t * 19f + shift)
                         // el chorro serpentea: ondas laterales que bajan y crecen hacia abajo
-                        val lat = (sin(along * 5.5f - s.t * 5.5f + shift * 0.6f) + 0.6f * sin(along * 11f - s.t * 9f + shift) + 0.3f * sin(along * 19f - s.t * 13f)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (7f + 15f * wI) * u * dirv * -1f
-                        var wd = (4f + 20f * wI) * u * wf * wob * (1f - 0.38f * along)
+                        val lat = (sin(along * 4.5f - s.t * 4f + shift * 0.5f) + 0.4f * sin(along * 9f - s.t * 6.5f + shift)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (5f + 10f * wI) * u * dirv * -1f
+                        var wd = (9f + 28f * wI) * u * wf * wob * (1f - 0.12f * along)
                         if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
                         if (uu < 0.05f) wd *= 0.55f + 9f * uu
                         lp.add(Offset(pp.x + lat + nx * wd / 2f + dx * u, pp.y + ny * wd / 2f))
@@ -546,15 +546,26 @@ fun SloshBg() {
                     poly.close()
                     drawPath(poly, col)
                 }
-                ribbon(1.0f, 0f, Color(0xFF5A2807).copy(alpha = 0.94f), 0f)
-                ribbon(0.78f, 1.3f, Color(0xFF9A4F14).copy(alpha = 0.95f), 0f)
-                ribbon(0.50f, 2.1f, Color(0xFFD98A33).copy(alpha = 0.95f), -0.6f * dirv)
-                ribbon(0.22f, 3.0f, Color(0xFFFFD99A).copy(alpha = 0.9f), -1.4f * dirv)
-                ribbon(0.07f, 4.0f, Color(0xFFFFFFFF).copy(alpha = 0.75f), -2.2f * dirv)
+                // cuerpo compacto tipo gelatina: halo, borde oscuro, masa ambar, nucleo claro y brillos
+                ribbon(1.18f, 0f, Color(0xFFD98A33).copy(alpha = 0.16f), 0f)
+                ribbon(1.0f, 0f, Color(0xFF4A1F05).copy(alpha = 0.96f), 0f)
+                ribbon(0.88f, 0.4f, Color(0xFF8A430F).copy(alpha = 0.97f), 0f)
+                ribbon(0.66f, 1.1f, Color(0xFFC06E1F).copy(alpha = 0.97f), -0.5f * dirv)
+                ribbon(0.38f, 1.9f, Color(0xFFE79B3E).copy(alpha = 0.95f), -1.2f * dirv)
+                ribbon(0.16f, 2.6f, Color(0xFFFFE0A6).copy(alpha = 0.92f), -2.4f * dirv)
+                ribbon(0.05f, 3.4f, Color(0xFFFFFFFF).copy(alpha = 0.8f), -3.2f * dirv)
+                // cabeza redondeada mientras el chorro baja (la gelatina se va estirando)
+                if (s.head[side] < 1f) {
+                    val pt = pm.getPosition(d1)
+                    val rr = (6f + 11f * wI) * u
+                    drawCircle(Color(0xFF4A1F05).copy(alpha = 0.95f), rr, pt)
+                    drawCircle(Color(0xFFC06E1F).copy(alpha = 0.95f), rr * 0.78f, pt)
+                    drawCircle(Color(0xFFFFE9C2).copy(alpha = 0.85f), rr * 0.25f, Offset(pt.x - rr * 0.3f, pt.y - rr * 0.35f))
+                }
                 // gotas que se despegan del chorro
                 val ph = (s.t * 1.7f) % 1f
-                for (q in 0 until 5) {
-                    val tq = ((ph + q / 5f) % 1f)
+                for (q in 0 until 2) {
+                    val tq = ((ph + q / 2f) % 1f)
                     val dd = d0 + (d1 - d0) * (0.25f + 0.7f * tq)
                     val pp = pm.getPosition(dd)
                     drawCircle(Color(0xFFC77A2B).copy(alpha = 0.9f * (1f - tq) * wI), (1.6f + 1.8f * wI) * u, Offset(pp.x + dirv * (4f + 10f * tq) * u, pp.y))
