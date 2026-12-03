@@ -128,9 +128,8 @@ fun SloshBg() {
         val cols = 46
         for (i in 0..cols) xl.add(0.105f + (0.962f - 0.105f) * i / cols)
         val yl = ArrayList<Float>()
-        var yv = 0.30f
-        while (yv < 0.42f) { yl.add(yv); yv += 0.015f }
-        while (yv < 0.49f) { yl.add(yv); yv += 0.02f }
+        var yv = 0.352f
+        while (yv < 0.49f) { yl.add(yv); yv += 0.014f }
         while (yv < 0.56f) { yl.add(yv); yv += 0.004f }
         while (yv < 0.775f) { yl.add(yv); yv += 0.008f }
         yl.add(0.775f)
@@ -330,10 +329,7 @@ fun SloshBg() {
                 val fy = grid.ys[j]
                 val by = fy * bh
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
-                val wy = if (fy < Y0) {
-                    val k2 = ((fy - 0.345f) / 0.02f).coerceIn(0f, 1f)
-                    if (fy >= 0.365f) 1f else k2 * k2 * (3f - 2f * k2)
-                } else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
+                val wy = if (fy < Y0) 1f else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
                 for (i in 0 until nc) {
                     val fx = grid.xs[i]
                     val bx = fx * bw
@@ -343,7 +339,11 @@ fun SloshBg() {
                     val f2 = f * f * (3f - 2f * f)
                     val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
                     // el liquido que sube se acelera hacia el borde del vaso
-                    val hB = if (hI < 0f) max(-395f, hI * (1f + (-hI) / 160f)) else hI
+                    val hB = if (hI < 0f) {
+                        // el liquido llega exactamente al borde del vaso cuando se empieza a rebosar
+                        val c = -hI / 135f
+                        -380f * (if (c < 1f) Math.pow(c.toDouble(), 0.8).toFloat() else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
+                    } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
                     val dsrf = s.lvl + s.lost + hB
                     val wyUse = if (dsrf > 0f && fy < Y0) {
                         // al bajar el liquido no se arrastra el borde del vaso
@@ -360,7 +360,7 @@ fun SloshBg() {
             val idxList = ArrayList<Int>(grid.idx.size)
             for (v in grid.idx) idxList.add(v)
             val clip = Path().apply {
-                moveTo(px(0.115f), py(0.31f)); lineTo(px(0.96f), py(0.31f))
+                moveTo(px(0.115f), py(0.352f)); lineTo(px(0.96f), py(0.352f))
                 lineTo(px(0.938f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
             }
             clipPath(clip) {
