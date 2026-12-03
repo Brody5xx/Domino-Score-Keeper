@@ -696,10 +696,11 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                                 if (glowMesa == i) Modifier.border(2.dp, C.primary.copy(alpha = glowAlpha.value), RoundedCornerShape(16.dp)).padding(4.dp)
                                 else Modifier
                             ),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
+                            val rot = remember { androidx.compose.animation.core.Animatable(0f) }
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 4.dp).zIndex(2f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -710,10 +711,13 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                                 Box(
                                     Modifier.size(30.dp).clip(CircleShape)
                                         .border(1.dp, C.destructive, CircleShape)
-                                        .hClickable { restartMesaIdx = i },
+                                        .hClickable {
+                                            scope.launch { rot.snapTo(0f); rot.animateTo(-360f, tween(550)) }
+                                            restartMesaIdx = i
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Fi.RotateCcw, null, tint = C.destructive, modifier = Modifier.size(15.dp))
+                                    Icon(Fi.RotateCcw, null, tint = C.destructive, modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = rot.value })
                                 }
                             }
                             PairRow(s.players.getOrNull(i * 2), s.players.getOrNull(i * 2 + 1)) { p, m -> card(p, m) }
