@@ -51,8 +51,8 @@ private val ICE = arrayOf(
     floatArrayOf(640f, 1110f, 690f, 1100f, 718f, 1150f, 710f, 1205f, 660f, 1215f, 636f, 1170f),
 )
 
-private val ICE_X = floatArrayOf(142f, 371f, 398f, 622f)
-private val ICE_Y = floatArrayOf(1028f, 1046f, 1001f, 1086f)
+private val ICE_X = floatArrayOf(140f, 368f, 397f, 619f)
+private val ICE_Y = floatArrayOf(1037f, 1044f, 1001f, 1084f)
 
 private class SloshSim {
     var lvl = 0f
@@ -218,19 +218,19 @@ fun SloshBg() {
                 for (k in 0 until NB) {
                     val hx = (grid.cx[k] / bw0 - 0.165f) / (0.905f - 0.165f)
                     val hi = (hx.coerceIn(0f, 1f) * (HN - 1)).toInt().coerceIn(0, HN - 1)
-                    val tgx = (-tw * (70f + 10f * k)).coerceIn(-28f, 28f) + sin(s.t * (0.38f + 0.11f * k) + k * 1.9f) * 8f
-                    val tgy = sin(s.t * 0.9f + k * 2.1f) * 7f - s.h[hi] * 0.22f
+                    val tgx = (-tw * (70f + 10f * k)).coerceIn(-28f, 28f) + sin(s.t * (0.38f + 0.11f * k) + k * 1.9f) * 5f
+                    val tgy = sin(s.t * 0.9f + k * 2.1f) * 4f - s.h[hi] * 0.22f
                     val tgr = sin(s.t * 0.6f + k * 1.7f) * 3f + tw * 6f
                     s.ixv[k] += kx * (15f - 2f * k)
                     s.iyv[k] += ky * 9f
                     s.irv[k] += kx * 3f
-                    if (Random.nextFloat() < dt * 0.3f) { s.ixv[k] += (Random.nextFloat() - 0.5f) * 60f; s.irv[k] += (Random.nextFloat() - 0.5f) * 16f }
+                    if (Random.nextFloat() < dt * 0.2f) { s.ixv[k] += (Random.nextFloat() - 0.5f) * 36f; s.irv[k] += (Random.nextFloat() - 0.5f) * 8f }
                     s.ixv[k] += (-7f * (s.ix[k] - tgx) - 2.0f * s.ixv[k]) * dt
                     s.iyv[k] += (-8f * (s.iy[k] - tgy) - 2.2f * s.iyv[k]) * dt
                     s.irv[k] += (-10f * (s.ir[k] - tgr) - 2.4f * s.irv[k]) * dt
                     s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-34f, 34f)
                     s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-30f, 30f)
-                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-7f, 7f)
+                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-4f, 4f)
                 }
                 // los hielos chocan entre si y no se atraviesan
                 fun collide(a: Int, b: Int, gap: Float) {
@@ -424,16 +424,14 @@ fun SloshBg() {
                         cubicTo(px(xt + dirv * 0.012f), py(top + 0.002f), px(xt + dirv * 0.014f), py(yb - 0.01f * dm), px(xt + dirv * 0.012f), py(yb + 0.004f))
                         close()
                     }
-                    drawPath(dome, androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xFFD08433).copy(alpha = 0.92f), Color(0xFF8A430F).copy(alpha = 0.6f), Color(0xFF3A1507).copy(alpha = 0.0f)),
-                        startY = py(top), endY = py(yb + 0.02f)))
+                    drawPath(dome, Color(0xFFB8641F).copy(alpha = 0.35f * dm.coerceAtMost(1f)))
                     val edge = Path().apply {
                         moveTo(px(xin - dirv * 0.085f), py(yb + 0.002f))
                         cubicTo(px(xin - dirv * 0.055f), py(yb - 0.002f * dm), px(xin - dirv * 0.022f), py(top + 0.004f * dm), px(xt), py(top))
                         cubicTo(px(xt + dirv * 0.012f), py(top + 0.002f), px(xt + dirv * 0.014f), py(yb - 0.01f * dm), px(xt + dirv * 0.012f), py(yb + 0.004f))
                     }
-                    drawPath(edge, Color(0xFFFFE9C2).copy(alpha = 0.85f), style = Stroke(width = 2.4f * u, cap = StrokeCap.Round))
-                    drawPath(edge, Color(0xFFFFB35A).copy(alpha = 0.35f), style = Stroke(width = 7f * u, cap = StrokeCap.Round))
+                    drawPath(edge, Color(0xFFFFE9C2).copy(alpha = 0.6f), style = Stroke(width = 1.6f * u, cap = StrokeCap.Round))
+                    drawPath(edge, Color(0xFFFFB35A).copy(alpha = 0.18f), style = Stroke(width = 4f * u, cap = StrokeCap.Round))
                 }
                 if (s.head[side] <= s.tail[side]) continue
                 val xo = (if (side == 1) 0.978f else 0.044f)
