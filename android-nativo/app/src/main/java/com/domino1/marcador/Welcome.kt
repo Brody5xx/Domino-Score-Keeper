@@ -52,13 +52,19 @@ fun WelcomeScreen(lang: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val tr = rememberInfiniteTransition(label = "wl")
     val bob by tr.animateFloat(-1f, 1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "wb")
-    val copper = androidx.compose.ui.graphics.Color(0xFFE0A57E)
-    val copperDark = androidx.compose.ui.graphics.Color(0xFFB87A55)
+    val prog = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, (pages.size - 1).toFloat())
+    val accents = listOf(0xFFE0A57E, 0xFF4C8DFF, 0xFFFF5A5F, 0xFFFFC857).map { androidx.compose.ui.graphics.Color(it) }
+    val tops = listOf(0xFF1B2433, 0xFF11265A, 0xFF4A1218, 0xFF3A2A0E).map { androidx.compose.ui.graphics.Color(it) }
+    val lo = prog.toInt().coerceIn(0, pages.size - 2)
+    val fr = (prog - lo).coerceIn(0f, 1f)
+    val copper = androidx.compose.ui.graphics.lerp(accents[lo], accents[lo + 1], fr)
+    val copperDark = androidx.compose.ui.graphics.lerp(copper, androidx.compose.ui.graphics.Color.Black, 0.28f)
+    val topBg = androidx.compose.ui.graphics.lerp(tops[lo], tops[lo + 1], fr)
     val ivory = androidx.compose.ui.graphics.Color(0xFFFFF4E3)
     Box(
         Modifier.fillMaxSize().background(
             androidx.compose.ui.graphics.Brush.verticalGradient(
-                listOf(androidx.compose.ui.graphics.Color(0xFF1B2433), androidx.compose.ui.graphics.Color(0xFF241A17), androidx.compose.ui.graphics.Color(0xFF120D0B)),
+                listOf(topBg, androidx.compose.ui.graphics.Color(0xFF241A17), androidx.compose.ui.graphics.Color(0xFF120D0B)),
             ),
         ),
     ) {
