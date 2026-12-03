@@ -678,7 +678,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).scrollbar(listState),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (s.mesas > 0) {
@@ -1067,50 +1067,52 @@ private fun PlayerCard(
     val glowColor = if (C.pal.light) Color(0xFFFFC857) else Color.White
     val liftF by androidx.compose.animation.core.animateFloatAsState(
         if (leading) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 220f), label = "lift",
+        androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 160f), label = "lift",
     )
-    val twinkle by leadPulse.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "tw")
+    val bob by leadPulse.animateFloat(
+        -1f, 1f,
+        infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
+    )
+    val fall by leadPulse.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "fall")
     Column(
         modifier
             .graphicsLayer {
-                translationY = -12f * density * liftF
-                scaleX = 1f + 0.035f * liftF
-                scaleY = 1f + 0.035f * liftF
-                shadowElevation = 26f * liftF
-                this.shape = shape
-                clip = false
-                ambientShadowColor = glowColor
-                spotShadowColor = glowColor
+                translationY = (-8f - 4f * bob) * density * liftF
+                scaleX = 1f + 0.02f * liftF
+                scaleY = 1f + 0.02f * liftF
             }
             .drawBehind {
                 if (liftF > 0.01f) {
-                    drawCircle(
-                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                            listOf(glowColor.copy(alpha = 0.55f * leadA * liftF), Color.Transparent),
-                            center = Offset(size.width / 2, size.height * 0.2f), radius = size.width * 0.95f,
-                        ),
-                        radius = size.width * 0.95f, center = Offset(size.width / 2, size.height * 0.2f),
-                    )
+                    val cr = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx())
+                    for (i in 1..6) {
+                        val grow = i * 3.5f
+                        drawRoundRect(
+                            glowColor.copy(alpha = 0.075f * (7 - i) / 6f * leadA * liftF),
+                            topLeft = Offset(-grow / 2, -grow / 2),
+                            size = androidx.compose.ui.geometry.Size(size.width + grow, size.height + grow),
+                            cornerRadius = cr,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = grow),
+                        )
+                    }
                 }
             }
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (leading) glowColor.copy(alpha = 0.22f) else color.copy(alpha = 0.22f), Color(0xB3000000))))
-            .border(if (leading) 2.5.dp else 1.5.dp, if (leading) glowColor.copy(alpha = leadA) else color.copy(alpha = 0.85f), shape)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), Color(0xB3000000))))
+            .border(if (leading) 2.dp else 1.5.dp, if (leading) glowColor.copy(alpha = 0.55f + 0.3f * leadA) else color.copy(alpha = 0.85f), shape)
             .drawWithContent {
                 drawContent()
                 if (liftF > 0.01f) {
                     val gold = Color(0xFFFFD54A)
-                    for (i in 0 until 9) {
-                        val sx = ((i * 7919) % 1000) / 1000f
-                        val sy = ((i * 6007) % 1000) / 1000f
-                        val ph = (twinkle + i * 0.17f) % 1f
-                        val a = (kotlin.math.sin(ph * 6.2831855f) * 0.5f + 0.5f) * liftF
-                        val r = (5f + (i % 3) * 3f) * (0.5f + a)
-                        val c = Offset(sx * size.width, sy * size.height)
-                        val col = gold.copy(alpha = a)
-                        drawLine(col, Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawLine(col, Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                        drawCircle(Color.White.copy(alpha = a), radius = r * 0.25f, center = c)
+                    for (i in 0 until 10) {
+                        val sx = (((i * 7919) % 1000) / 1000f * 0.8f + 0.1f) + 0.02f * kotlin.math.sin((fall * 6.2831855f * 2) + i)
+                        val p = (fall * (0.7f + (i % 3) * 0.2f) + i * 0.1f) % 1f
+                        val a = kotlin.math.sin(p * 3.1415927f) * liftF * (0.65f + 0.35f * kotlin.math.sin(p * 40f + i))
+                        val r = 4f + (i % 3) * 2.5f
+                        val c = Offset(sx * size.width, p * size.height)
+                        val col = gold.copy(alpha = a.coerceIn(0f, 1f))
+                        drawLine(col, Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = 2.2f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(col, Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 2.2f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawCircle(Color.White.copy(alpha = a.coerceIn(0f, 1f)), radius = r * 0.28f, center = c)
                     }
                 }
             },
