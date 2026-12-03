@@ -671,6 +671,8 @@ private fun PlayerCard(
     }
 }
 
+private val TinyStyle = TextStyle(lineHeight = 10.sp, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false), lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both))
+
 /** Fila que salta de linea (sin los problemas de FlowRow dentro de tarjetas de igual altura). */
 @Composable
 private fun SimpleFlow(modifier: Modifier, hGap: androidx.compose.ui.unit.Dp, vGap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
@@ -742,12 +744,12 @@ private fun EntryRow(
                     Text("$num", color = gray, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(min = 16.dp))
                     if (e.extra) {
                         Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0x2022C55E)).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                            Text(t.extraLabel, color = Color(0xFF22C55E), fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            Text(t.extraLabel, color = Color(0xFF22C55E), fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, style = TinyStyle)
                         }
                     }
                     if (e.tie || e.points == 0) {
                         Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0x206B7280)).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                            Text(t.tieLabel, color = Color(0xFF9CA3AF), fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            Text(t.tieLabel, color = Color(0xFF9CA3AF), fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, style = TinyStyle)
                         }
                     }
                     if (e.edited) {
@@ -757,7 +759,7 @@ private fun EntryRow(
                         ) {
                             Icon(if (open) Fi.EyeOff else Fi.Eye, null, tint = if (open) C.primary else gray, modifier = Modifier.size(10.dp))
                             Spacer(Modifier.width(2.dp))
-                            Text(t.edited, color = gray, fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            Text(t.edited, color = gray, fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, style = TinyStyle)
                         }
                     }
                     Text(
@@ -771,7 +773,7 @@ private fun EntryRow(
                     }
                     if (e.recovered && !e.deleted) {
                         Box(Modifier.clip(RoundedCornerShape(4.dp)).background(C.primary.copy(alpha = 0.125f)).padding(horizontal = 5.dp, vertical = 2.dp)) {
-                            Text(t.recovered, color = C.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text(t.recovered, color = C.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, style = TinyStyle)
                         }
                     }
                 }
@@ -792,11 +794,14 @@ private fun EntryRow(
                 enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(250)),
                 exit = androidx.compose.animation.fadeOut(tween(200)) + androidx.compose.animation.shrinkVertically(tween(250)),
             ) {
-                Text(
-                    e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
-                    color = C.muted, fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 24.dp, end = 10.dp, bottom = 4.dp),
-                )
+                Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 10.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    e.history.reversed().forEachIndexed { hIdx, h ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${t.previous} ${e.history.size - hIdx}", color = gray, fontSize = 11.sp)
+                            Text("+$h", color = gray, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
             }
         }
     }
