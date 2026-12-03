@@ -21,10 +21,21 @@ import androidx.compose.ui.unit.dp
 object Voice {
     private var tts: TextToSpeech? = null
     private var ready = false
+    @Volatile var speaking = false
 
     fun init(ctx: Context) {
         if (tts != null) return
-        tts = TextToSpeech(ctx) { status -> ready = status == TextToSpeech.SUCCESS }
+        tts = TextToSpeech(ctx) { status ->
+            ready = status == TextToSpeech.SUCCESS
+            if (ready) {
+                tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) { speaking = true }
+                    override fun onDone(utteranceId: String?) { speaking = false }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { speaking = false }
+                })
+            }
+        }
     }
 
     fun speak(text: String, lang: String) {
@@ -39,6 +50,7 @@ object Voice {
                 else -> Locale("es", "US")
             }
             t.language = loc
+            speaking = true
             t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "domino")
         } catch (_: Throwable) {}
     }
@@ -227,4 +239,26 @@ fun seriesWins(s: GameState): Map<String, Int> {
         }
     }
     return out
+}
+
+val MicIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder(
+        name = "Mic", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathData {
+                moveTo(9f, 5f); arcTo(3f, 3f, 0f, false, true, 15f, 5f); lineTo(15f, 11f)
+                arcTo(3f, 3f, 0f, false, true, 9f, 11f); close()
+            },
+            fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathData {
+                moveTo(5f, 11f); arcTo(7f, 7f, 0f, false, false, 19f, 11f)
+                moveTo(12f, 18f); lineTo(12f, 21f)
+            },
+            stroke = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+            strokeLineWidth = 2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }.build()
 }

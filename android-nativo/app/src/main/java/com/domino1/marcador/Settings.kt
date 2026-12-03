@@ -381,6 +381,24 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     Row {
                     }
                 }
+                Section(tx(s.lang, "Asistente", "Assistant")) {
+                    Text(tx(s.lang, "Palabra clave", "Wake word"), color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    var wake by remember(s.wakeWord) { mutableStateOf(s.wakeWord) }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = wake,
+                        onValueChange = { wake = it.take(20); if (it.isNotBlank()) vm.setWakeWord(it) },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 16.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(C.primary),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
+                            .border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                    )
+                    Text(
+                        tx(s.lang, "Toca el micrófono y di la palabra clave y luego un comando, por ejemplo: «{w}, 20 a Casa». También: «deshacer», «marcador».", "Tap the microphone, say the wake word and then a command, for example: “{w}, 20 to Home”. Also: “undo”, “score”.")
+                            .replace("{w}", s.wakeWord),
+                        color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 Section(tx(s.lang, "Botones rápidos de puntos", "Quick point buttons")) {
                     s.quickButtons.forEach { qb ->
                         Row(

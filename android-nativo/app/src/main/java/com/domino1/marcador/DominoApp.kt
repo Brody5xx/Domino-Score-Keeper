@@ -224,6 +224,60 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
 
+    // ── Asistente de voz ──
+    val sNow by androidx.compose.runtime.rememberUpdatedState(s)
+    var pendingPts by remember { mutableStateOf(0) }
+    val assistant = remember {
+        VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }) { text ->
+            val cs = sNow
+            val ct = strings(cs.lang)
+            fun addFor(p: Player, pts: Int): Pair<String, Boolean> {
+                vm.addEntry(p.id, pts, extra = false, tie = false)
+                pendingPts = 0
+                val total = (computeTotals(cs.entries)[p.id] ?: 0) + pts
+                val msg = tx(cs.lang, "{team} más {n}, total {t}", "{team} plus {n}, total {t}")
+                    .replace("{team}", translatePlayerName(p.name, ct)).replace("{n}", pts.toString()).replace("{t}", total.toString())
+                return msg to false
+            }
+            if (pendingPts > 0) {
+                val tm = findTeam(normalizeText(text), cs, ct)
+                if (tm != null) return@VoiceAssistant addFor(tm.first, pendingPts)
+            }
+            val r = parseCommand(text, cs, ct)
+            when (r.kind) {
+                CMD_ADD -> addFor(cs.players.first { it.id == r.playerId }, r.pts)
+                CMD_NEED_TEAM -> {
+                    pendingPts = r.pts
+                    tx(cs.lang, "¿A qué equipo?", "Which team?") to true
+                }
+                CMD_UNDO -> {
+                    val last = cs.entries.lastOrNull { !it.deleted }
+                    if (last != null) { vm.deleteEntry(last.id); tx(cs.lang, "Anotación borrada", "Entry removed") to false }
+                    else tx(cs.lang, "No hay anotaciones", "No entries") to false
+                }
+                CMD_SCORE -> dictateText(cs, ct) to false
+                else -> { pendingPts = 0; tx(cs.lang, "No entendí", "I did not understand") to false }
+            }
+        }
+    }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { ok -> if (ok) assistant.start() }
+    val assistLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(assistLifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) assistant.stop()
+        }
+        assistLifecycle.addObserver(obs)
+        onDispose { assistLifecycle.removeObserver(obs); assistant.stop() }
+    }
+    val micPulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "mic")
+    val micScale by micPulse.animateFloat(
+        1f, 1.18f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "micScale",
+    )
+
     fun partnerOf(id: String): Player? {
         val i = s.players.indexOfFirst { it.id == id }
         if (i < 0) return null
@@ -297,6 +351,32 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             }
         }
         androidx.compose.animation.AnimatedVisibility(
+            visible = (assistant.active || assistant.failed) && tutStep == null,
+            enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 70.dp, start = 24.dp, end = 24.dp).zIndex(7f),
+        ) {
+            val line = when {
+                assistant.failed -> tx(s.lang, "Micrófono o reconocimiento de voz no disponible", "Microphone or speech recognition unavailable")
+                assistant.reply.isNotBlank() -> assistant.reply
+                assistant.commandMode -> tx(s.lang, "Te escucho…", "Listening…")
+                else -> tx(s.lang, "Di «{w}»", "Say “{w}”").replace("{w}", s.wakeWord)
+            }
+            Row(
+                Modifier.clip(RoundedCornerShape(20.dp)).background(C.card)
+                    .border(1.5.dp, if (assistant.failed) C.destructive else C.primary, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(MicIcon, null, tint = if (assistant.failed) C.destructive else C.primary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(line, color = C.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    if (assistant.heard.isNotBlank() && !assistant.failed) Text("“" + assistant.heard + "”", color = C.muted, fontSize = 11.sp, maxLines = 1)
+                }
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(
             visible = undoSnap != null && tutStep == null,
             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
@@ -350,6 +430,19 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         .hClickable { Voice.speak(dictateText(s, t), s.lang) },
                     contentAlignment = Alignment.Center,
                 ) { Icon(VolumeIcon, null, tint = C.primary, modifier = Modifier.size(20.dp)) }
+                Box(
+                    Modifier.tutTag("mic").size(38.dp)
+                        .graphicsLayer { if (assistant.active) { scaleX = micScale; scaleY = micScale } }
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (assistant.active) C.primary.copy(alpha = 0.18f) else C.card)
+                        .border(if (assistant.active) 2.dp else 1.dp, if (assistant.active) C.primary else C.border, RoundedCornerShape(10.dp))
+                        .hClickable {
+                            if (assistant.active) assistant.stop()
+                            else if (androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) assistant.start()
+                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(MicIcon, null, tint = if (assistant.active) C.primary else C.muted, modifier = Modifier.size(20.dp)) }
                 Column(Modifier.width(38.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentWidth(unbounded = true))
                     Box(
@@ -410,21 +503,33 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             if (tournamentOn) {
                 TournamentScreen(tvm, t, Modifier.weight(1f).fillMaxWidth())
             } else {
-            if (s.mesas > 0) {
-                SearchField(search, t) { text ->
+            if (s.mesas > 0 || s.players.size > 2) {
+                SearchField(search, tx(s.lang, "Buscar mesa o jugador...", "Search table or player...")) { text ->
                     search = text
+                    val q = normalizeText(text)
                     val n = text.trim().toIntOrNull()
-                    if (n != null && n in 1..s.mesas) {
-                        glowMesa = n - 1
-                        glowTick++
+                    var target = -1
+                    if (s.mesas > 0 && n != null && n in 1..s.mesas) target = n - 1
+                    else if (q.length >= 1 && n == null) {
+                        val idx = s.players.indexOfFirst { p ->
+                            (listOf(translatePlayerName(p.name, t)) + p.members).any { normalizeText(it).split(" ").any { w -> w.startsWith(q) } || normalizeText(it).contains(q) }
+                        }
+                        if (idx >= 0) target = idx / 2
+                    }
+                    if (target >= 0) {
+                        if (s.mesas > 0) { glowMesa = target; glowTick++ }
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        scope.launch { listState.animateScrollToItem(n - 1) }
+                        scope.launch { listState.animateScrollToItem(target) }
                     }
                 }
-                val n = search.trim().toIntOrNull()
-                if (search.isNotBlank() && (n == null || n !in 1..s.mesas)) {
+                val q0 = normalizeText(search)
+                val n0 = search.trim().toIntOrNull()
+                val found = search.isBlank() ||
+                    (s.mesas > 0 && n0 != null && n0 in 1..s.mesas) ||
+                    (n0 == null && s.players.any { p -> (listOf(translatePlayerName(p.name, t)) + p.members).any { normalizeText(it).contains(q0) } })
+                if (!found) {
                     Text(
-                        t.searchNotFound, color = C.muted, fontSize = 12.sp,
+                        tx(s.lang, "No se encontró", "Not found"), color = C.muted, fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                     )
                 }
@@ -729,7 +834,7 @@ private fun TargetChip(text: String, selected: Boolean, modifier: Modifier = Mod
 }
 
 @Composable
-private fun SearchField(value: String, t: Str, onChange: (String) -> Unit) {
+private fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -744,11 +849,11 @@ private fun SearchField(value: String, t: Str, onChange: (String) -> Unit) {
             onValueChange = onChange,
             singleLine = true,
             textStyle = TextStyle(color = C.fg, fontSize = 16.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(C.primary),
             modifier = Modifier.weight(1f),
             decorationBox = { inner ->
-                if (value.isEmpty()) Text(t.searchPlaceholder, color = C.muted, fontSize = 16.sp)
+                if (value.isEmpty()) Text(placeholder, color = C.muted, fontSize = 16.sp)
                 inner()
             },
         )

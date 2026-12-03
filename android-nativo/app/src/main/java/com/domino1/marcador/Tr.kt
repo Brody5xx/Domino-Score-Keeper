@@ -2,6 +2,19 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "Buscar mesa o jugador..." to arrayOf("Buscar mesa ou jogador...", "Rechercher table ou joueur...", "Cerca tavolo o giocatore..."),
+    "No se encontró" to arrayOf("Não encontrado", "Introuvable", "Non trovato"),
+    "{team} más {n}, total {t}" to arrayOf("{team} mais {n}, total {t}", "{team} plus {n}, total {t}", "{team} più {n}, totale {t}"),
+    "¿A qué equipo?" to arrayOf("Para qual equipe?", "Quelle équipe ?", "Quale squadra?"),
+    "Anotación borrada" to arrayOf("Anotação apagada", "Saisie supprimée", "Punteggio eliminato"),
+    "No hay anotaciones" to arrayOf("Sem anotações", "Aucune saisie", "Nessun punteggio"),
+    "No entendí" to arrayOf("Não entendi", "Je n'ai pas compris", "Non ho capito"),
+    "Te escucho…" to arrayOf("Estou ouvindo…", "Je t'écoute…", "Ti ascolto…"),
+    "Di «{w}»" to arrayOf("Diga «{w}»", "Dis « {w} »", "Di «{w}»"),
+    "Micrófono o reconocimiento de voz no disponible" to arrayOf("Microfone ou reconhecimento de voz indisponível", "Micro ou reconnaissance vocale indisponible", "Microfono o riconoscimento vocale non disponibile"),
+    "Asistente" to arrayOf("Assistente", "Assistant", "Assistente"),
+    "Palabra clave" to arrayOf("Palavra-chave", "Mot-clé", "Parola chiave"),
+    "Toca el micrófono y di la palabra clave y luego un comando, por ejemplo: «{w}, 20 a Casa». También: «deshacer», «marcador»." to arrayOf("Toque no microfone e diga a palavra-chave e depois um comando. Também: «desfazer», «placar».", "Touche le micro, dis le mot-clé puis une commande. Aussi : « annuler », « score ».", "Tocca il microfono, di' la parola chiave e poi un comando. Anche: «annulla», «punteggio»."),
     "¡Campeón de la serie: " to arrayOf("Campeão da série: ", "Champion de la série : ", "Campione della serie: "),
     "Nueva serie" to arrayOf("Nova série", "Nouvelle série", "Nuova serie"),
     "Serie · mejor de {n}" to arrayOf("Série · melhor de {n}", "Série · meilleur de {n}", "Serie · al meglio di {n}"),
