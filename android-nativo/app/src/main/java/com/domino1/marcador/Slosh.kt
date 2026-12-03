@@ -199,8 +199,8 @@ fun SloshBg() {
                 return Pair(dx, dy)
             }
             val xs = ArrayList<Float>()
-            val cols = 44
-            for (i in 0..cols) xs.add(0.105f + (0.935f - 0.105f) * i / cols)
+            val cols = 46
+            for (i in 0..cols) xs.add(0.105f + (0.962f - 0.105f) * i / cols)
             val ys = ArrayList<Float>()
             var yv = 0.44f
             while (yv < 0.485f) { ys.add(yv); yv += 0.015f }
@@ -226,8 +226,8 @@ fun SloshBg() {
                 idx.add(a0 + 1); idx.add(a0 + nc + 1); idx.add(a0 + nc)
             }
             val clip = Path().apply {
-                moveTo(px(0.115f), py(0.44f)); lineTo(px(0.935f), py(0.44f))
-                lineTo(px(0.915f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
+                moveTo(px(0.115f), py(0.44f)); lineTo(px(0.96f), py(0.44f))
+                lineTo(px(0.938f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
             }
             clipPath(clip) {
                 drawIntoCanvas { cv ->
