@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 class Palette(
     val bg: Color, val card: Color, val surface: Color, val border: Color, val input: Color,
     val primary: Color, val muted: Color = Color(0xFF888899),
+    val fg: Color = Color(0xFFFFFFFF), val light: Boolean = false,
 )
 
 val PALETTES: Map<String, Palette> = linkedMapOf(
@@ -36,6 +37,7 @@ val PALETTES: Map<String, Palette> = linkedMapOf(
     "midnight" to Palette(Color(0xFF0A1020), Color(0xFF141C33), Color(0xFF0F1629), Color(0xFF232D4D), Color(0xFF232D4D), Color(0xFF38BDF8), Color(0xFF8892B0)),
     "neon" to Palette(Color(0xFF0B0612), Color(0xFF1A1028), Color(0xFF140C20), Color(0xFF2E1B47), Color(0xFF2E1B47), Color(0xFFE879F9), Color(0xFF9A8AB0)),
     "forest" to Palette(Color(0xFF08140D), Color(0xFF12251A), Color(0xFF0E1D14), Color(0xFF1E3A2A), Color(0xFF1E3A2A), Color(0xFF4ADE80), Color(0xFF7FA08C)),
+    "light" to Palette(Color(0xFFF4F5F7), Color(0xFFFFFFFF), Color(0xFFEDEFF3), Color(0xFFD5D9E0), Color(0xFFE6E9EF), Color(0xFF16A34A), Color(0xFF6B7280), Color(0xFF111827), true),
     "sunset" to Palette(Color(0xFF140A0A), Color(0xFF261414), Color(0xFF1D0F0F), Color(0xFF3F2222), Color(0xFF3F2222), Color(0xFFFB923C), Color(0xFFA08888)),
 )
 
@@ -44,7 +46,7 @@ object C {
     val bg get() = pal.bg
     val card get() = pal.card
     val surface get() = pal.surface
-    val fg = Color(0xFFFFFFFF)
+    val fg get() = pal.fg
     val muted get() = pal.muted
     val border get() = pal.border
     val input get() = pal.input
@@ -145,7 +147,7 @@ fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", mo
             else -> SCATTER
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val line = Color.White.copy(alpha = 0.07f)
+            val line = (if (C.pal.light) Color.Black else Color.White).copy(alpha = 0.07f)
             for (t in tiles) {
                 val tw = size.width * 0.24f * t.scale
                 val th = tw * 0.5f

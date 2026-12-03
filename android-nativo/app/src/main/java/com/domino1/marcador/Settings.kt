@@ -367,7 +367,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             "classic" to tx(s.lang, "Clásico", "Classic"), "amoled" to "AMOLED", "midnight" to tx(s.lang, "Medianoche", "Midnight"),
-                            "neon" to tx(s.lang, "Neón", "Neon"), "forest" to tx(s.lang, "Bosque", "Forest"), "sunset" to tx(s.lang, "Atardecer", "Sunset"),
+                            "light" to tx(s.lang, "Claro", "Light"), "neon" to tx(s.lang, "Neón", "Neon"), "forest" to tx(s.lang, "Bosque", "Forest"), "sunset" to tx(s.lang, "Atardecer", "Sunset"),
                         ).forEach { (id, label) -> SettingChip(label, s.colorTheme == id) { vm.setColorTheme(id) } }
                     }
                 }
@@ -400,11 +400,8 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(C.card)
                             .border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                     )
-                    Text(
-                        tx(s.lang, "Toca el micrófono y di la palabra clave y luego un comando, por ejemplo: «{w}, 20 a Casa». También: «deshacer», «marcador».", "Tap the microphone, say the wake word and then a command, for example: “{w}, 20 to Home”. Also: “undo”, “score”.")
-                            .replace("{w}", s.wakeWord),
-                        color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
-                    )
+                    Spacer(Modifier.height(10.dp))
+                    AssistantHelpList(s.lang, s.wakeWord)
                 }
                 Section(tx(s.lang, "Botones rápidos de puntos", "Quick point buttons")) {
                     s.quickButtons.forEach { qb ->

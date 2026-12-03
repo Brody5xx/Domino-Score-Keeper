@@ -32,9 +32,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -230,6 +232,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     var pendingPts by remember { mutableStateOf(0) }
     var pendingQuick by remember { mutableStateOf<QuickButton?>(null) }
     var pendingConfirm by remember { mutableStateOf(false) }
+    var showAssistHelp by remember { mutableStateOf(false) }
     val assistant = remember {
         VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }, {
             val st = sNow
@@ -513,10 +516,15 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (assistant.active) C.primary.copy(alpha = 0.18f) else C.card)
                         .border(if (assistant.active) 2.dp else 1.dp, if (assistant.active) C.primary else C.border, RoundedCornerShape(10.dp))
-                        .hClickable {
-                            if (assistant.active) assistant.stop()
-                            else if (androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { turnBeep(false); assistant.start() }
-                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                        .pointerInput(Unit) {
+                            androidx.compose.foundation.gestures.detectTapGestures(
+                                onTap = {
+                                    if (assistant.active) assistant.stop()
+                                    else if (androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { turnBeep(false); assistant.start() }
+                                    else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                                },
+                                onLongPress = { showAssistHelp = true },
+                            )
                         },
                     contentAlignment = Alignment.Center,
                 ) { Icon(MicIcon, null, tint = if (assistant.active) C.primary else C.muted, modifier = Modifier.size(20.dp)) }
@@ -826,6 +834,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 initialColor = renamePlayer.color,
                 initialMembers = renamePlayer.members,
                 favorites = s.favoriteColors,
+                savedPlayers = s.savedPlayers,
+                onRemoveSaved = { vm.removeSavedPlayer(it) },
                 onAddFav = { vm.addFavoriteColor(it) },
                 onRemoveFav = { vm.removeFavoriteColor(it) },
                 t = t,
@@ -834,10 +844,13 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     vm.setPlayerName(renamePlayer.id, name)
                     vm.setPlayerColor(renamePlayer.id, color)
                     vm.setPlayerMembers(renamePlayer.id, members)
+                    vm.addSavedPlayers(members)
                     renameFor = null
                 },
             )
         }
+
+        if (showAssistHelp) AssistantHelpDialog(s.lang, s.wakeWord) { showAssistHelp = false }
 
         restartMesaIdx?.let { idx ->
             ConfirmDialog(
@@ -1522,6 +1535,8 @@ private fun RenameDialog(
     initialColor: String,
     initialMembers: List<String>,
     favorites: List<String>,
+    savedPlayers: List<String>,
+    onRemoveSaved: (String) -> Unit,
     onAddFav: (String) -> Unit,
     onRemoveFav: (String) -> Unit,
     t: Str,
@@ -1587,6 +1602,31 @@ private fun RenameDialog(
                             placeholder = { Text(t.defaultPlayer(2), color = C.muted, fontSize = 14.sp) },
                             textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+                DialogPanel(tx(t.lang, "Jugadores guardados", "Saved players")) {
+                    if (savedPlayers.isEmpty()) {
+                        Text(tx(t.lang, "Los nombres que escribas se guardan aquí para usarlos otra vez.", "Names you type are saved here so you can reuse them."), color = C.muted.copy(alpha = 0.8f), fontSize = 12.sp)
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            savedPlayers.forEach { nm ->
+                                val used = nm.equals(m1, true) || nm.equals(m2, true)
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(20.dp))
+                                        .background(if (used) accent.copy(alpha = 0.22f) else C.input)
+                                        .border(1.dp, if (used) accent else C.border, RoundedCornerShape(20.dp))
+                                        .pointerInput(nm, m1, m2) {
+                                            androidx.compose.foundation.gestures.detectTapGestures(
+                                                onTap = { if (m1.isBlank()) m1 = nm else if (m2.isBlank() || !m2.equals(nm, true)) m2 = nm },
+                                                onLongPress = { onRemoveSaved(nm) },
+                                            )
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                ) { Text(nm, color = if (used) accent else C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(tx(t.lang, "Toca para elegir · mantén presionado para quitar", "Tap to choose · hold to remove"), color = C.muted.copy(alpha = 0.6f), fontSize = 10.sp)
                     }
                 }
                 DialogPanel(t.pickColor) {

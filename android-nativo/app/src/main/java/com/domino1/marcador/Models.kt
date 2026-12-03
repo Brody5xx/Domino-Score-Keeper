@@ -52,6 +52,7 @@ data class GameState(
     val bgFit: String = "fill",
     val textSize: String = "medium",
     val favoriteColors: List<String> = emptyList(),
+    val savedPlayers: List<String> = emptyList(),
     val soundOn: Boolean = true,
     val teamSounds: Map<String, String> = emptyMap(),
     val customSounds: List<CustomSound> = emptyList(),
@@ -128,6 +129,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("bgFit", bgFit)
     .put("textSize", textSize)
     .put("favoriteColors", JSONArray(favoriteColors))
+    .put("savedPlayers", JSONArray(savedPlayers))
     .put("soundOn", soundOn)
     .put("colorTheme", colorTheme)
     .put("voiceOn", voiceOn)
@@ -213,6 +215,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { CustomSound(it.optString("id"), it.optString("name"), it.optString("path")) } }
         } ?: emptyList(),
         teamSounds = o.optJSONObject("teamSounds")?.let { j -> j.keys().asSequence().associateWith { j.optString(it) } } ?: emptyMap(),
+        savedPlayers = (o.optJSONArray("savedPlayers")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()).filter { it.isNotBlank() }.take(40),
         favoriteColors = (o.optJSONArray("favoriteColors")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()).filter { it.startsWith("#") }.take(24),
     )
 }

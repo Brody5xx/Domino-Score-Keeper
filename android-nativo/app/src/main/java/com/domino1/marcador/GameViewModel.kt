@@ -267,6 +267,16 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setSound(on: Boolean) = update { s -> s.copy(soundOn = on) }
 
+    fun addSavedPlayers(names: List<String>) = update { s ->
+        var list = s.savedPlayers
+        names.map { it.trim() }.filter { it.isNotEmpty() }.forEach { n ->
+            if (list.none { it.equals(n, true) }) list = (list + n).takeLast(40)
+        }
+        if (list == s.savedPlayers) s else s.copy(savedPlayers = list)
+    }
+
+    fun removeSavedPlayer(name: String) = update { s -> s.copy(savedPlayers = s.savedPlayers.filterNot { it.equals(name, true) }) }
+
     fun addFavoriteColor(hex: String) = update { s ->
         if (s.favoriteColors.any { it.equals(hex, true) }) s else s.copy(favoriteColors = (s.favoriteColors + hex).takeLast(24))
     }

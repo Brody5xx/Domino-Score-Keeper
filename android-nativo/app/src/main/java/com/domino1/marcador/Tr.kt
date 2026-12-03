@@ -2,6 +2,21 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "Jugadores guardados" to arrayOf("Jogadores salvos", "Joueurs enregistrés", "Giocatori salvati"),
+    "Los nombres que escribas se guardan aquí para usarlos otra vez." to arrayOf("Os nomes que você escrever são salvos aqui para usar de novo.", "Les noms que tu écris sont enregistrés ici pour les réutiliser.", "I nomi che scrivi vengono salvati qui per riutilizzarli."),
+    "Toca para elegir · mantén presionado para quitar" to arrayOf("Toque para escolher · segure para remover", "Touche pour choisir · maintiens pour retirer", "Tocca per scegliere · tieni premuto per rimuovere"),
+    "Claro" to arrayOf("Claro", "Clair", "Chiaro"),
+    "Asistente de voz" to arrayOf("Assistente de voz", "Assistant vocal", "Assistente vocale"),
+    "Entendido" to arrayOf("Entendi", "Compris", "Capito"),
+    "Toca el micrófono y di la palabra clave seguida de una orden. Ejemplos:" to arrayOf("Toque no microfone e diga a palavra-chave seguida de uma ordem. Exemplos:", "Touche le micro et dis le mot-clé suivi d'une commande. Exemples :", "Tocca il microfono e di' la parola chiave seguita da un comando. Esempi:"),
+    "{w}, apunta 25 a Casa" to arrayOf("{w}, anota 25 para Casa", "{w}, ajoute 25 à Casa", "{w}, aggiungi 25 a Casa"),
+    "{w}, 13 al equipo azul" to arrayOf("{w}, 13 para a equipe azul", "{w}, 13 à l'équipe bleue", "{w}, 13 alla squadra blu"),
+    "{w}, 14 a Ana" to arrayOf("{w}, 14 para Ana", "{w}, 14 à Ana", "{w}, 14 ad Ana"),
+    "{w}, 20 a Casa y 10 a Visitante" to arrayOf("{w}, 20 para Casa e 10 para Visitante", "{w}, 20 à Casa et 10 à Visitante", "{w}, 20 a Casa e 10 a Visitante"),
+    "{w}, agrégale (nombre de un botón) a Casa" to arrayOf("{w}, adicione (nome de um botão) para Casa", "{w}, ajoute (nom d'un bouton) à Casa", "{w}, aggiungi (nome di un pulsante) a Casa"),
+    "{w}, ¿cuántos puntos tiene Casa?" to arrayOf("{w}, quantos pontos tem Casa?", "{w}, combien de points a Casa ?", "{w}, quanti punti ha Casa?"),
+    "{w}, deshacer" to arrayOf("{w}, desfazer", "{w}, annuler", "{w}, annulla"),
+    "{w}, nueva partida" to arrayOf("{w}, nova partida", "{w}, nouvelle partie", "{w}, nuova partita"),
     "El micrófono activa el asistente: se queda escuchando hasta que digas la palabra clave." to arrayOf("O microfone ativa o assistente: ele fica ouvindo até você dizer a palavra-chave.", "Le micro active l'assistant : il écoute jusqu'à ce que tu dises le mot-clé.", "Il microfono attiva l'assistente: resta in ascolto finché non dici la parola chiave."),
     "La búsqueda encuentra una mesa por su número o a un jugador por su nombre." to arrayOf("A busca encontra uma mesa pelo número ou um jogador pelo nome.", "La recherche trouve une table par son numéro ou un joueur par son nom.", "La ricerca trova un tavolo dal numero o un giocatore dal nome."),
     "Di la palabra clave y una orden, por ejemplo: «anota 25 a Casa». También puedes preguntar por el marcador o por cualquier cosa de la app." to arrayOf("Diga a palavra-chave e uma ordem, por exemplo: «anota 25 para Casa». Você também pode perguntar pelo placar ou por qualquer coisa do app.", "Dis le mot-clé puis une commande, par exemple : « ajoute 25 à Casa ». Tu peux aussi demander le score ou n'importe quoi sur l'app.", "Di' la parola chiave e un comando, per esempio: «aggiungi 25 a Casa». Puoi anche chiedere il punteggio o qualsiasi cosa sull'app."),

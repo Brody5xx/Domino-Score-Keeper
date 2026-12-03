@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,14 +28,18 @@ class MainActivity : ComponentActivity() {
         Voice.init(applicationContext)
         C.pal = PALETTES.getValue(gameVm.state.value.colorTheme)
         lifecycleScope.launch {
-            gameVm.state.collect { C.pal = PALETTES.getValue(it.colorTheme) }
+            gameVm.state.collect {
+                C.pal = PALETTES.getValue(it.colorTheme)
+                val bars = if (C.pal.light) SystemBarStyle.light(0x00FFFFFF, 0x00FFFFFF) else SystemBarStyle.dark(0xFF0F0F14.toInt())
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
         }
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val dark = SystemBarStyle.dark(0xFF0F0F14.toInt())
         enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
+                colorScheme = (if (C.pal.light) lightColorScheme() else darkColorScheme()).copy(
                     primary = C.primary,
                     background = C.bg,
                     surface = C.card,
