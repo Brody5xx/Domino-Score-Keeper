@@ -136,10 +136,7 @@ fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", mo
             }
         }
         if (theme == "mesa") {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.bg_mesa), contentDescription = null,
-                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-            )
+            SloshBg()
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
             if (!Perf.low) AnimatedBg("embers")
             return@Box
