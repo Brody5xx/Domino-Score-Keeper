@@ -99,6 +99,8 @@ fun SloshBg() {
         onDispose { sm?.unregisterListener(l) }
     }
 
+    val bw0 = bmp.width.toFloat()
+    val bh0 = bmp.height.toFloat()
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
@@ -110,7 +112,7 @@ fun SloshBg() {
                 s.t += dt
                 val kx = kick[0]; val ky = kick[1]
                 kick[0] = 0f; kick[1] = 0f
-                val tn = kotlin.math.tan(Math.toRadians((-tiltX[0] / 9.81f * 16f).coerceIn(-11f, 11f).toDouble())).toFloat()
+                val tn = (-tiltX[0] / 9.81f * 0.8f).coerceIn(-1.1f, 1.1f)
                 s.lv += ky * 14f
                 s.xv += -kx * 20f
                 for (i in 0 until HN) s.hv[i] += -kx * 38f * ((i.toFloat() / (HN - 1)) - 0.5f) * 2f
@@ -125,7 +127,7 @@ fun SloshBg() {
                         s.hv[i] += (110f * (l + r - 2f * s.h[i]) - 5f * (s.h[i] - tg) - 2.4f * s.hv[i]) * dtt
                     }
                     for (i in 0 until HN) {
-                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-62f, 62f)
+                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-250f, 250f)
                         mean += s.h[i] - tn * ((i.toFloat() / (HN - 1)) - 0.5f) * 800f
                     }
                     mean /= HN
@@ -140,37 +142,41 @@ fun SloshBg() {
                 // hielos: flotan, se balancean solos y se mueven con el vaso
                 val tw = tiltX[0] / 9.81f
                 for (k in 0 until 3) {
-                    val tgx = tw * (30f + 6f * k)
-                    val tgy = sin(s.t * 0.85f + k * 2.1f) * 3.5f
-                    val tgr = sin(s.t * 0.55f + k * 1.7f) * 1.6f - tw * 3f
+                    val tgx = (tw * (95f + 15f * k)).coerceIn(-36f, 36f) + sin(s.t * 0.45f + k * 1.3f) * 9f
+                    val tgy = sin(s.t * 0.9f + k * 2.1f) * 7f - s.h[(HN * (0.25f + 0.25f * k)).toInt().coerceIn(0, HN - 1)] * 0.18f
+                    val tgr = sin(s.t * 0.6f + k * 1.7f) * 3f - tw * 6f
                     s.ixv[k] += -kx * (15f - 2f * k)
                     s.iyv[k] += ky * 9f
                     s.irv[k] += -kx * 3f
-                    if (Random.nextFloat() < dt * 0.22f) { s.ixv[k] += (Random.nextFloat() - 0.5f) * 26f; s.irv[k] += (Random.nextFloat() - 0.5f) * 9f }
+                    if (Random.nextFloat() < dt * 0.3f) { s.ixv[k] += (Random.nextFloat() - 0.5f) * 60f; s.irv[k] += (Random.nextFloat() - 0.5f) * 16f }
                     s.ixv[k] += (-7f * (s.ix[k] - tgx) - 2.0f * s.ixv[k]) * dt
                     s.iyv[k] += (-8f * (s.iy[k] - tgy) - 2.2f * s.iyv[k]) * dt
                     s.irv[k] += (-10f * (s.ir[k] - tgr) - 2.4f * s.irv[k]) * dt
-                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-34f, 34f)
-                    s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-16f, 16f)
-                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-8f, 8f)
+                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-40f, 40f)
+                    s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-24f, 24f)
+                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-9f, 9f)
                 }
                 // derrame: si el liquido se amontona contra una pared por una sacudida fuerte, se sale por el borde
                 s.cool -= dt
                 s.lost = max(0f, s.lost - dt * 0.5f)
-                if (mh > 190f && s.lost < 28f && s.cool <= 0f) {
-                    val right = s.h[HN - 2] < s.h[1]
-                    val n = (((mh - 190f) / 70f).toInt() + 1).coerceAtMost(3)
-                    s.cool = 0.03f
+                val crestR = -s.h[HN - 2]
+                val crestL = -s.h[1]
+                val crest = max(crestR, crestL)
+                if (crest > 165f && s.lost < 28f && s.cool <= 0f) {
+                    val right = crestR > crestL
+                    val n = (((crest - 165f) / 35f).toInt() + 1).coerceAtMost(3)
+                    s.cool = 0.025f
+                    val ySp = 0.505f - crest * (bw0 / 1080f) / bh0 * 0.8f
                     for (q in 0 until n) for (i in 0 until 36) {
                         val o = i * 6
                         if (s.d[o + 4] <= 0f) {
-                            s.d[o] = if (right) 0.955f else 0.075f
-                            s.d[o + 1] = 0.325f
-                            s.d[o + 2] = (if (right) 1f else -1f) * (0.06f + Random.nextFloat() * 0.26f)
-                            s.d[o + 3] = -(0.04f + Random.nextFloat() * 0.22f)
+                            s.d[o] = if (right) 0.94f else 0.095f
+                            s.d[o + 1] = ySp
+                            s.d[o + 2] = (if (right) 1f else -1f) * (0.10f + Random.nextFloat() * 0.22f)
+                            s.d[o + 3] = -(0.55f + Random.nextFloat() * 0.25f)
                             s.d[o + 4] = 1f
-                            s.d[o + 5] = 2.5f + Random.nextFloat() * 5.5f
-                            s.lost = min(30f, s.lost + 0.45f)
+                            s.d[o + 5] = 2.5f + Random.nextFloat() * 6f
+                            s.lost = min(30f, s.lost + 0.5f)
                             break
                         }
                     }
@@ -216,7 +222,10 @@ fun SloshBg() {
                 val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
                 val dys = (s.lvl + s.lost + hI) * u0
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
-                val wy = if (fy < Y0) 1f else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
+                val wy = if (fy < Y0) {
+                    val k2 = ((fy - 0.40f) / (Y0 - 0.40f)).coerceIn(0f, 1f)
+                    k2 * k2 * (3f - 2f * k2)
+                } else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
                 val el = ((fx - 0.165f) / 0.06f).coerceIn(0f, 1f)
                 val er = ((0.905f - fx) / 0.05f).coerceIn(0f, 1f)
                 val e0 = minOf(el, er)
@@ -242,8 +251,8 @@ fun SloshBg() {
             val cols = 46
             for (i in 0..cols) xs.add(0.105f + (0.962f - 0.105f) * i / cols)
             val ys = ArrayList<Float>()
-            var yv = 0.44f
-            while (yv < 0.485f) { ys.add(yv); yv += 0.015f }
+            var yv = 0.30f
+            while (yv < 0.485f) { ys.add(yv); yv += 0.02f }
             while (yv < 0.56f) { ys.add(yv); yv += 0.004f }
             while (yv < 0.775f) { ys.add(yv); yv += 0.012f }
             ys.add(0.775f)
@@ -266,7 +275,7 @@ fun SloshBg() {
                 idx.add(a0 + 1); idx.add(a0 + nc + 1); idx.add(a0 + nc)
             }
             val clip = Path().apply {
-                moveTo(px(0.115f), py(0.44f)); lineTo(px(0.96f), py(0.44f))
+                moveTo(px(0.115f), py(0.31f)); lineTo(px(0.96f), py(0.31f))
                 lineTo(px(0.938f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
             }
             clipPath(clip) {
