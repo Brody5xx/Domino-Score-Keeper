@@ -220,7 +220,7 @@ fun SloshBg() {
                 for (k in 0 until NB) {
                     val hx = (grid.cx[k] / bw0 - 0.165f) / (0.905f - 0.165f)
                     val hi = (hx.coerceIn(0f, 1f) * (HN - 1)).toInt().coerceIn(0, HN - 1)
-                    val tgx = (tw * (95f + 15f * k)).coerceIn(-40f, 40f) + sin(s.t * 0.45f + k * 1.3f) * 10f
+                    val tgx = (tw * (70f + 10f * k)).coerceIn(-28f, 28f) + sin(s.t * (0.38f + 0.11f * k) + k * 1.9f) * 8f
                     val tgy = sin(s.t * 0.9f + k * 2.1f) * 7f - s.h[hi] * 0.22f
                     val tgr = sin(s.t * 0.6f + k * 1.7f) * 3f - tw * 6f
                     s.ixv[k] += -kx * (15f - 2f * k)
@@ -230,10 +230,27 @@ fun SloshBg() {
                     s.ixv[k] += (-7f * (s.ix[k] - tgx) - 2.0f * s.ixv[k]) * dt
                     s.iyv[k] += (-8f * (s.iy[k] - tgy) - 2.2f * s.iyv[k]) * dt
                     s.irv[k] += (-10f * (s.ir[k] - tgr) - 2.4f * s.irv[k]) * dt
-                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-45f, 45f)
+                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-34f, 34f)
                     s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-30f, 30f)
                     s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-7f, 7f)
                 }
+                // los hielos chocan entre si y no se atraviesan
+                fun collide(a: Int, b: Int, gap: Float) {
+                    val o = s.ix[a] - s.ix[b] - gap
+                    if (o > 0f) {
+                        s.ix[a] -= o / 2f; s.ix[b] += o / 2f
+                        val va = s.ixv[a]; val vb = s.ixv[b]
+                        if (va > vb) {
+                            val avg = (va + vb) / 2f
+                            s.ixv[a] = avg - 0.35f * (va - vb) / 2f
+                            s.ixv[b] = avg + 0.35f * (va - vb) / 2f
+                            s.irv[a] -= 2.5f; s.irv[b] += 2.5f
+                        }
+                    }
+                }
+                collide(0, 1, 6f)
+                collide(1, 3, 4f)
+                s.ix[2] = 0.5f * (s.ix[0] + s.ix[1]); s.iy[2] = 0.5f * (s.iy[0] + s.iy[1]); s.ir[2] = s.ir[1]
                 // rebosa por el borde: un chorro continuo que cae por fuera del vaso
                 val crestR = -s.h[HN - 2]
                 val crestL = -s.h[1]
@@ -335,6 +352,8 @@ fun SloshBg() {
                         k3 * k3 * (3f - 2f * k3)
                     } else wy
                     var dy = dsrf * u0 * wyUse
+                    // el liquido que sube no arrastra la imagen del hielo (solo estira el liquido liso)
+                    if (by - dy > 0.565f * bh) dy = by - 0.565f * bh
                     var dx = 0f
                     val base = (j * nc + i) * NB
                     var m = 0f
