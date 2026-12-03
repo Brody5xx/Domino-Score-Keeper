@@ -365,6 +365,44 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 ) { Icon(Fi.Settings, null, tint = C.muted, modifier = Modifier.size(20.dp)) }
             }
 
+            if (s.seriesBestOf > 0 && s.mesas == 0 && s.players.size == 2 && !tournamentOn) {
+                val wins = remember(s.previousGames, s.seriesStart) { seriesWins(s) }
+                val need = s.seriesBestOf / 2 + 1
+                val a = s.players[0]
+                val b = s.players[1]
+                val wa = wins[a.name.trim().lowercase()] ?: 0
+                val wb = wins[b.name.trim().lowercase()] ?: 0
+                val champ = if (wa >= need) a else if (wb >= need) b else null
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x66000000)).border(1.dp, if (champ != null) Color(0xFFFBBF24) else C.border, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    if (champ != null) {
+                        Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tx(s.lang, "¡Campeón de la serie: ", "Series champion: ") + translatePlayerName(champ.name, t) + "!",
+                            color = parseColor(champ.color), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(C.primary).hClickable { vm.newSeries() }.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Text(tx(s.lang, "Nueva serie", "New series"), color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        }
+                    } else {
+                        Text(tx(s.lang, "Serie · mejor de ${s.seriesBestOf}", "Series · best of ${s.seriesBestOf}"), color = C.muted, fontSize = 12.sp, maxLines = 1)
+                        Spacer(Modifier.width(10.dp))
+                        Text(translatePlayerName(a.name, t), color = parseColor(a.color), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(6.dp))
+                        Text("$wa – $wb", color = C.fg, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        Spacer(Modifier.width(6.dp))
+                        Text(translatePlayerName(b.name, t), color = parseColor(b.color), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    }
+                }
+            }
             if (tournamentOn) {
                 TournamentScreen(tvm, t, Modifier.weight(1f).fillMaxWidth())
             } else {

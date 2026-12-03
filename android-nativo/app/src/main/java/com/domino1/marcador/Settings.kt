@@ -434,6 +434,19 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                         color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                Section(tx(s.lang, "Serie de partidas", "Match series")) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "Sin serie", "No series"), s.seriesBestOf == 0) { vm.setSeries(0) }
+                        listOf(3, 5, 7, 9).forEach { n ->
+                            SettingChip(tx(s.lang, "Mejor de $n", "Best of $n"), s.seriesBestOf == n) { vm.setSeries(n) }
+                        }
+                        if (s.seriesBestOf > 0) SettingChip(tx(s.lang, "Nueva serie", "New series"), false) { vm.newSeries() }
+                    }
+                    Text(
+                        tx(s.lang, "Cuenta las partidas ganadas por cada equipo. El primero en ganar la mayoría se lleva la serie. Solo con 2 equipos y sin mesas.", "Counts games won by each team. First to win the majority takes the series. Only with 2 teams and no tables."),
+                        color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 Section(tx(s.lang, "Tiempo por turno", "Turn time")) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val presets = listOf(0 to tx(s.lang, "Sin tiempo", "No limit"), 30 to "30 s", 45 to "45 s", 60 to "1 min", 90 to "1:30", 120 to "2 min")

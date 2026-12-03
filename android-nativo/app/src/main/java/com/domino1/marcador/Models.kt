@@ -62,6 +62,8 @@ data class GameState(
     val statsResetAt: Long = 0,
     val turnSeconds: Int = 0,
     val quickButtons: List<QuickButton> = emptyList(),
+    val seriesBestOf: Int = 0,
+    val seriesStart: Long = 0,
 ) {
     companion object {
         fun default(lang: String) = GameState(
@@ -131,6 +133,8 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("timerStart", timerStart)
     .put("statsResetAt", statsResetAt)
     .put("turnSeconds", turnSeconds)
+    .put("seriesBestOf", seriesBestOf)
+    .put("seriesStart", seriesStart)
     .put("quickButtons", JSONArray(quickButtons.map { JSONObject().put("id", it.id).put("name", it.name).put("points", it.points) }))
     .put("customSounds", JSONArray(customSounds.map { JSONObject().put("id", it.id).put("name", it.name).put("path", it.path) }))
     .put("teamSounds", JSONObject(teamSounds as Map<*, *>))
@@ -196,6 +200,8 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         timerStart = o.optLong("timerStart", 0),
         statsResetAt = o.optLong("statsResetAt", 0),
         turnSeconds = o.optInt("turnSeconds", 0).coerceIn(0, 3600),
+        seriesBestOf = o.optInt("seriesBestOf", 0).let { if (it in listOf(0, 3, 5, 7, 9)) it else 0 },
+        seriesStart = o.optLong("seriesStart", 0),
         quickButtons = o.optJSONArray("quickButtons").mapObjects { QuickButton(it.optString("id"), it.optString("name"), it.optInt("points")) }.filter { it.name.isNotBlank() && it.points > 0 },
         customSounds = o.optJSONArray("customSounds")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { CustomSound(it.optString("id"), it.optString("name"), it.optString("path")) } }

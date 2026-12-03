@@ -200,3 +200,19 @@ fun turnLabel(ms: Long): String {
     val sec = ((ms + 999) / 1000).coerceAtLeast(0)
     return String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
 }
+
+/** Partidas ganadas en la serie actual por cada equipo (solo con 2 equipos y sin mesas). */
+fun seriesWins(s: GameState): Map<String, Int> {
+    val out = HashMap<String, Int>()
+    for (g in s.previousGames) {
+        if (g.date <= s.seriesStart || g.mesas > 0 || g.players.size != 2) continue
+        val totals = computeTotals(g.entries)
+        val top = g.players.maxByOrNull { totals[it.id] ?: 0 } ?: continue
+        val tt = totals[top.id] ?: 0
+        if (tt >= g.target && g.players.count { (totals[it.id] ?: 0) == tt } == 1) {
+            val key = top.name.trim().lowercase()
+            out[key] = (out[key] ?: 0) + 1
+        }
+    }
+    return out
+}

@@ -199,6 +199,10 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun removeQuickButton(id: String) = update { s -> s.copy(quickButtons = s.quickButtons.filter { it.id != id }) }
 
+    fun setSeries(bestOf: Int) = update { s -> s.copy(seriesBestOf = bestOf, seriesStart = System.currentTimeMillis()) }
+
+    fun newSeries() = update { s -> s.copy(seriesStart = System.currentTimeMillis()) }
+
     fun setTurnSeconds(sec: Int) = update { s -> s.copy(turnSeconds = sec.coerceIn(0, 3600)) }
 
     fun resetStats() = update { s -> s.copy(statsResetAt = System.currentTimeMillis()) }
