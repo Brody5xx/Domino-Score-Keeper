@@ -349,7 +349,6 @@ fun SloshBg() {
                         k3 * k3 * (3f - 2f * k3)
                     } else wy
                     val dy = dsrf * u0 * wyUse
-                    var dx = 0f
                     val dx = 0f
                     pos.add(Offset(ox + bx * sc, oy + by * sc))
                     tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), (by - dy).coerceIn(0f, bh - 1f)))
