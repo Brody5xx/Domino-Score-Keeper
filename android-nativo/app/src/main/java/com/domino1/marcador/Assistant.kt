@@ -80,7 +80,7 @@ fun extractNumber(norm: String): Int {
 
 // ───────────── Interpretar el comando ─────────────
 
-class Parsed(val kind: Int, val playerId: String? = null, val pts: Int = 0)
+class Parsed(val kind: Int, val playerId: String? = null, val pts: Int = 0, val who: String = "")
 
 const val CMD_NONE = 0
 const val CMD_ADD = 1
@@ -88,23 +88,62 @@ const val CMD_NEED_TEAM = 2
 const val CMD_UNDO = 3
 const val CMD_SCORE = 4
 
-/** Devuelve el jugador (equipo) mencionado y el texto sin su nombre. */
-fun findTeam(norm: String, s: GameState, t: Str): Pair<Player, String>? {
-    var best: Pair<Player, String>? = null
+/** Dos palabras casi iguales (1 letra de diferencia), para nombres mal pronunciados. */
+fun closeWord(a: String, b: String): Boolean {
+    if (a == b) return true
+    if (a.length < 4 || b.length < 4) return false
+    if (kotlin.math.abs(a.length - b.length) > 1) return false
+    var i = 0; var j = 0; var diff = 0
+    while (i < a.length && j < b.length) {
+        if (a[i] == b[j]) { i++; j++ }
+        else {
+            diff++
+            if (diff > 1) return false
+            if (a.length > b.length) i++ else if (a.length < b.length) j++ else { i++; j++ }
+        }
+    }
+    diff += (a.length - i) + (b.length - j)
+    return diff <= 1
+}
+
+private fun hitsOf(p: Player, t: Str): List<String> = (listOf(translatePlayerName(p.name, t)) + p.members).filter { it.isNotBlank() }
+
+/** Devuelve (equipo, texto sin el nombre, nombre que se dijo: equipo o jugador). */
+fun findTeam(norm: String, s: GameState, t: Str): Triple<Player, String, String>? {
+    var best: Triple<Player, String, String>? = null
     var bestLen = 0
     val padded = " $norm "
+    val tokens = norm.split(" ").filter { it.isNotEmpty() }
     for (p in s.players) {
-        val cands = listOf(translatePlayerName(p.name, t)) + p.members
-        for (c in cands) {
+        for (c in hitsOf(p, t)) {
             val n = normalizeText(c)
             if (n.isEmpty()) continue
             if (padded.contains(" $n ") && n.length > bestLen) {
                 bestLen = n.length
-                best = p to padded.replace(" $n ", " ").trim()
+                best = Triple(p, padded.replace(" $n ", " ").trim(), c)
+            }
+        }
+    }
+    if (best != null) return best
+    // nombre mal pronunciado: una palabra casi igual
+    for (p in s.players) {
+        for (c in hitsOf(p, t)) {
+            val n = normalizeText(c)
+            if (n.isEmpty() || n.contains(" ") || n.length < 4) continue
+            val tk = tokens.firstOrNull { it != n && closeWord(it, n) && NUM_WORDS[it] == null }
+            if (tk != null && n.length > bestLen) {
+                bestLen = n.length
+                best = Triple(p, (" " + norm + " ").replace(" $tk ", " ").trim(), c)
             }
         }
     }
     return best
+}
+
+/** Cuantos equipos distintos se nombran en la frase. */
+fun teamsMentioned(norm: String, s: GameState, t: Str): Int {
+    val padded = " $norm "
+    return s.players.count { p -> hitsOf(p, t).any { val n = normalizeText(it); n.isNotEmpty() && padded.contains(" $n ") } }
 }
 
 fun parseCommand(text: String, s: GameState, t: Str): Parsed {
@@ -120,7 +159,7 @@ fun parseCommand(text: String, s: GameState, t: Str): Parsed {
     val rest = team?.second ?: norm
     val pts = extractNumber(rest)
     if (pts <= 0) return Parsed(CMD_NONE)
-    return if (team != null) Parsed(CMD_ADD, team.first.id, pts) else Parsed(CMD_NEED_TEAM, null, pts)
+    return if (team != null) Parsed(CMD_ADD, team.first.id, pts, team.third) else Parsed(CMD_NEED_TEAM, null, pts)
 }
 
 /** Busca la palabra clave (con tolerancia de 1 letra). Devuelve el texto que va despues, o null si no esta. */
@@ -128,23 +167,7 @@ fun afterWakeWord(text: String, wake: String): String? {
     val tk = normalizeText(text).split(" ").filter { it.isNotEmpty() }
     val wk = normalizeText(wake).split(" ").filter { it.isNotEmpty() }
     if (wk.isEmpty() || tk.size < wk.size) return null
-    fun close(a: String, b: String): Boolean {
-        if (a == b) return true
-        if (b.length < 5) return false
-        if (kotlin.math.abs(a.length - b.length) > 1) return false
-        // distancia de edicion <= 1
-        var i = 0; var j = 0; var diff = 0
-        while (i < a.length && j < b.length) {
-            if (a[i] == b[j]) { i++; j++ }
-            else {
-                diff++
-                if (diff > 1) return false
-                if (a.length > b.length) i++ else if (a.length < b.length) j++ else { i++; j++ }
-            }
-        }
-        diff += (a.length - i) + (b.length - j)
-        return diff <= 1
-    }
+    fun close(a: String, b: String): Boolean = if (b.length < 5) a == b else closeWord(a, b)
     for (start in 0..(tk.size - wk.size)) {
         if (wk.indices.all { close(tk[start + it], wk[it]) }) return tk.drop(start + wk.size).joinToString(" ")
     }

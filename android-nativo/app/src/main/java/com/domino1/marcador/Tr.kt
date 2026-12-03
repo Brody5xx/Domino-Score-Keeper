@@ -2,6 +2,7 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "{n} puntos más para {who}" to arrayOf("mais {n} pontos para {who}", "{n} points de plus pour {who}", "{n} punti in più per {who}"),
     "más {n}" to arrayOf("mais {n}", "plus {n}", "più {n}"),
     "Pensando…" to arrayOf("Pensando…", "Je réfléchis…", "Sto pensando…"),
     "IA activada" to arrayOf("IA ativada", "IA activée", "IA attiva"),

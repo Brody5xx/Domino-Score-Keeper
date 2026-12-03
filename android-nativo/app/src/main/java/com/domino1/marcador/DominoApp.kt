@@ -232,12 +232,14 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }) { text, done ->
             val cs = sNow
             val ct = strings(cs.lang)
-            fun addFor(p: Player, pts: Int, qb: QuickButton? = null): String {
+            fun addFor(p: Player, pts: Int, qb: QuickButton? = null, who: String = ""): String {
                 if (qb != null) vm.addEntry(p.id, pts, true, false, "", qb.name)
                 else vm.addEntry(p.id, pts, extra = false, tie = false)
                 pendingPts = 0
                 pendingQuick = null
-                return (if (qb != null) qb.name + " " else "") + tx(cs.lang, "más {n}", "plus {n}").replace("{n}", pts.toString())
+                val nm = who.ifBlank { translatePlayerName(p.name, ct) }
+                return (if (qb != null) qb.name + ". " else "") + tx(cs.lang, "{n} puntos más para {who}", "{n} more points for {who}")
+                    .replace("{n}", pts.toString()).replace("{who}", nm)
             }
             fun undoLast(): String {
                 val last = cs.entries.lastOrNull { !it.deleted }
@@ -248,10 +250,10 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             val pq = pendingQuick
             if (pq != null) {
                 val tm = findTeam(normText, cs, ct)
-                if (tm != null) { done(addFor(tm.first, pq.points, pq), false); return@VoiceAssistant }
+                if (tm != null) { done(addFor(tm.first, pq.points, pq, tm.third), false); return@VoiceAssistant }
             } else if (pendingPts > 0) {
                 val tm = findTeam(normText, cs, ct)
-                if (tm != null) { done(addFor(tm.first, pendingPts), false); return@VoiceAssistant }
+                if (tm != null) { done(addFor(tm.first, pendingPts, null, tm.third), false); return@VoiceAssistant }
             }
             val quick = cs.quickButtons.firstOrNull { q ->
                 val n = normalizeText(q.name)
@@ -259,10 +261,11 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             }
             if (quick != null) {
                 val tm = findTeam(normText, cs, ct)
-                if (tm != null) { val m = addFor(tm.first, quick.points, quick); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
+                if (tm != null) { val m = addFor(tm.first, quick.points, quick, tm.third); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
             }
             val r = parseCommand(text, cs, ct)
-            if (r.kind == CMD_ADD) { val m = addFor(cs.players.first { it.id == r.playerId }, r.pts); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
+            val simple = teamsMentioned(normText, cs, ct) <= 1 && Regex("\\d+").findAll(normText).count() <= 1 && !(" " + normText + " ").contains(" y ") && !(" " + normText + " ").contains(" and ")
+            if (r.kind == CMD_ADD && (simple || !cs.aiOn)) { val m = addFor(cs.players.first { it.id == r.playerId }, r.pts, null, r.who); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
             if (r.kind == CMD_UNDO) { val m = undoLast(); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
             fun offline() {
                 when (r.kind) {
@@ -279,20 +282,27 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 pendingPts = 0
                 pendingQuick = null
                 val reply = o.optString("reply", "")
-                val qbAi = cs.quickButtons.firstOrNull { it.id == o.optString("button") }
-                val team = cs.players.firstOrNull { it.id == o.optString("team") }
-                val pts = o.optInt("points", 0)
+                val acts = o.optJSONArray("actions") ?: org.json.JSONArray().put(o)
+                val parts = ArrayList<String>()
                 var keep = false
-                val msg = when (o.optString("action")) {
-                    "add" -> if (team != null && (qbAi != null || pts in 1..999)) addFor(team, qbAi?.points ?: pts, qbAi) else { keep = true; reply.ifBlank { tx(cs.lang, "¿A qué equipo?", "Which team?") } }
-                    "undo" -> undoLast()
-                    "target" -> if (pts in 10..9999) { vm.setTarget(pts); reply.ifBlank { pts.toString() } } else reply
-                    "rename" -> {
-                        val nn = o.optString("name").trim()
-                        if (team != null && nn.isNotEmpty()) { vm.setPlayerName(team.id, nn); reply.ifBlank { nn } } else reply
+                var unclear = false
+                for (k in 0 until acts.length()) {
+                    val a = acts.optJSONObject(k) ?: continue
+                    val qbAi = cs.quickButtons.firstOrNull { it.id == a.optString("button") }
+                    val team = cs.players.firstOrNull { it.id == a.optString("team") }
+                    val pts = a.optInt("points", 0)
+                    when (a.optString("action")) {
+                        "add" -> if (team != null && (qbAi != null || pts in 1..999)) parts.add(addFor(team, qbAi?.points ?: pts, qbAi, a.optString("who"))) else unclear = true
+                        "undo" -> parts.add(undoLast())
+                        "target" -> if (pts in 10..9999) { vm.setTarget(pts); parts.add(reply.ifBlank { pts.toString() }) }
+                        "rename" -> {
+                            val nn = a.optString("name").trim()
+                            if (team != null && nn.isNotEmpty()) { vm.setPlayerName(team.id, nn); parts.add(reply.ifBlank { nn }) }
+                        }
                     }
-                    else -> { keep = true; reply.ifBlank { tx(cs.lang, "No entendí", "I did not understand") } }
                 }
+                val msg = if (parts.isNotEmpty()) parts.joinToString(". ")
+                else { keep = true; reply.ifBlank { if (unclear) tx(cs.lang, "¿A qué equipo?", "Which team?") else tx(cs.lang, "No entendí", "I did not understand") } }
                 AiBrain.remember(text, msg)
                 done(msg, keep)
             }

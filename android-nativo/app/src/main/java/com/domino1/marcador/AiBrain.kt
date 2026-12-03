@@ -58,11 +58,16 @@ object AiBrain {
             "App features you can explain: add points with +/extra buttons and quick buttons, undo last, history and stats, " +
             "big score screen, turn timer, game timer, match series, tournaments, tables (mesas), color themes, custom backgrounds, " +
             "voice announcements, backup in settings, share game image, home-screen widget.\n" +
-            "Reply ONLY with a JSON object: {\"action\":\"add|undo|target|rename|chat\",\"team\":\"<player id>\",\"button\":\"<quick button id or empty>\",\"points\":<number>,\"name\":\"<new name>\",\"reply\":\"<text to say>\"}. " +
-            "Use add when the user wants to add points to a team (team=id, points=positive integer). If the user names one of the quick buttons (even misheard or with a verb like add/apply/give), use add with button=<its id> and its points; never ask how many points for a quick button. " +
-            "Use undo to remove the last entry. Use target to change the game goal (points). Use rename to rename a team (team=id, name). " +
-            "For questions (scores, who is winning, how much is missing, how the app works, or any casual chat) use chat and answer in reply using the data above. " +
-            "If something needed is unclear (e.g. which team), use chat and ask a short question. Never invent data."
+            "Players belong to teams: a member name like Randy refers to the team that lists him in members; adding points to a player means adding to that player's team (use the team id, and put the name the user said in who).\n" +
+            "Reply ONLY with a JSON object: {\"actions\":[{\"action\":\"add|undo|target|rename\",\"team\":\"<team id>\",\"who\":\"<name as the user said it: team or member>\",\"button\":\"<quick button id or empty>\",\"points\":<number>,\"name\":\"<new name>\"}],\"reply\":\"<text to say>\"}.\n" +
+            "actions may hold several actions when the user asks several things at once (e.g. points for two teams), or be empty when the user only asks a question or chats. " +
+            "add = add points to a team (points positive integer). If the user names one of the quick buttons (even misheard, or with a verb like add/apply/give), add with button=<its id> and never ask how many points. " +
+            "undo removes the last entry. target changes the game goal (points). rename renames a team (team, name). " +
+            "For questions (scores, who is winning, how much is missing, who is in which team, how the app works) or casual chat, leave actions empty and answer in reply using the data above. " +
+            "Teams may be identified by name, member name, color, or position (first/second/left/right). Numbers may be spoken as words. Fix obvious speech-recognition errors using the names in the data. " +
+            "If something needed is unclear (e.g. which team), leave actions empty and ask one short question in reply. Never invent data. Examples: " +
+            "User: add 14 to Randy -> {\"actions\":[{\"action\":\"add\",\"team\":\"<Randy's team id>\",\"who\":\"Randy\",\"points\":14}],\"reply\":\"\"}. " +
+            "User: how many points does the blue team have -> {\"actions\":[],\"reply\":\"Blue team has 120 points, 80 to go.\"}"
     }
 
     fun ask(s: GameState, t: Str, text: String, cb: (JSONObject?) -> Unit) {
@@ -80,7 +85,7 @@ object AiBrain {
                     msgs.put(JSONObject().put("role", "assistant").put("content", r))
                 }
                 msgs.put(JSONObject().put("role", "user").put("content", text))
-                val body = JSONObject().put("model", "openai").put("messages", msgs)
+                val body = JSONObject().put("model", "openai").put("temperature", 0.2).put("messages", msgs)
                     .put("response_format", JSONObject().put("type", "json_object"))
                 val c = URL("https://text.pollinations.ai/openai").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
