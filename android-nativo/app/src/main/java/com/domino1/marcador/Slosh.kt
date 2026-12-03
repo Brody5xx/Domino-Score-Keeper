@@ -18,63 +18,145 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
+private const val HN = 40
+private const val NB = 4
+
+// Hielos del vaso (poligonos en pixeles de la imagen 810x1755)
+private val ICE = arrayOf(
+    floatArrayOf(156f, 1182f, 205f, 1110f, 240f, 1046f, 260f, 1042f, 305f, 1085f, 365f, 1145f, 415f, 1192f, 390f, 1235f, 345f, 1250f, 320f, 1270f, 300f, 1300f, 280f, 1330f, 260f, 1342f, 230f, 1290f, 190f, 1245f, 160f, 1200f),
+    floatArrayOf(390f, 1265f, 385f, 1235f, 415f, 1185f, 507f, 1122f, 540f, 1085f, 570f, 1060f, 590f, 1095f, 615f, 1150f, 632f, 1190f, 647f, 1235f, 615f, 1265f, 590f, 1290f, 605f, 1330f, 540f, 1345f, 465f, 1342f, 420f, 1337f, 397f, 1315f),
+    floatArrayOf(412f, 1015f, 440f, 1015f, 458f, 1110f, 445f, 1150f, 420f, 1150f),
+    floatArrayOf(640f, 1110f, 690f, 1100f, 718f, 1150f, 710f, 1205f, 660f, 1215f, 636f, 1170f),
+)
+
 private class SloshSim {
-    var ang = 0f      // inclinacion de la superficie (grados)
-    var lvl = 0f      // sube/baja del nivel (px)
-    var amp = 0f      // ondas en la superficie (px)
-    var phase = 0f
-    var tx = 0f       // el hielo se desplaza (px)
-    var puddle = 0f   // liquido derramado (0..1)
-    // gotas: x, y, vx, vy, vida, radio
-    val d = FloatArray(6 * 36)
-    var av = 0f; var lv = 0f; var xv = 0f; var ampv = 0f
+    var lvl = 0f
+    var lv = 0f
+    var lost = 0f
     var t = 0f
-    var side = 1f
-    var cool = 0f
-    val h = FloatArray(HN)   // altura de la superficie (campo de ondas)
+    val h = FloatArray(HN)
     val hv = FloatArray(HN)
-    var lost = 0f            // liquido que se salio (px)
-    // hielos: desplazamiento x,y (px) y giro (grados)
-    val ix = FloatArray(3); val ixv = FloatArray(3)
-    val iy = FloatArray(3); val iyv = FloatArray(3)
-    val ir = FloatArray(3); val irv = FloatArray(3)
+    val ix = FloatArray(NB); val ixv = FloatArray(NB)
+    val iy = FloatArray(NB); val iyv = FloatArray(NB)
+    val ir = FloatArray(NB); val irv = FloatArray(NB)
+    // chorros por los lados: [0]=izquierda, [1]=derecha
+    val inten = FloatArray(2)
+    val head = FloatArray(2)
+    val tail = FloatArray(2)
+    // salpicaduras: x, y, vx, vy, vida, radio
+    val d = FloatArray(6 * 30)
+    var puddle = 0f
+    var flow = 0f
 }
 
-private val ICE_CX = floatArrayOf(0.36f, 0.645f, 0.865f)
-private val ICE_CY = floatArrayOf(0.655f, 0.685f, 0.645f)
-private val ICE_R = floatArrayOf(0.17f, 0.16f, 0.075f)
+private fun ptInPoly(x: Float, y: Float, p: FloatArray): Boolean {
+    var c = false
+    val n = p.size / 2
+    var j = n - 1
+    for (i in 0 until n) {
+        val xi = p[2 * i]; val yi = p[2 * i + 1]; val xj = p[2 * j]; val yj = p[2 * j + 1]
+        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c
+        j = i
+    }
+    return c
+}
 
-private const val HN = 40
+private fun distPoly(x: Float, y: Float, p: FloatArray): Float {
+    var best = 1e9f
+    val n = p.size / 2
+    var j = n - 1
+    for (i in 0 until n) {
+        val ax = p[2 * j]; val ay = p[2 * j + 1]; val bx = p[2 * i]; val by = p[2 * i + 1]
+        val dx = bx - ax; val dy = by - ay
+        val l2 = dx * dx + dy * dy
+        var tt = if (l2 > 0f) ((x - ax) * dx + (y - ay) * dy) / l2 else 0f
+        tt = tt.coerceIn(0f, 1f)
+        val qx = ax + tt * dx - x; val qy = ay + tt * dy - y
+        best = min(best, sqrt(qx * qx + qy * qy))
+        j = i
+    }
+    return best
+}
 
-/** Fondo del vaso: el liquido se mueve dentro del vaso (el vidrio queda quieto) y si lo sacudes mucho se derrama un poco. */
+private class Grid(val xs: FloatArray, val ys: FloatArray, val idx: IntArray, val wgt: FloatArray, val cx: FloatArray, val cy: FloatArray)
+
+/** Fondo del vaso: el liquido se mueve y puede rebosar; los hielos flotan como piezas rigidas aparte. */
 @Composable
 fun SloshBg() {
     val ctx = LocalContext.current
-    val bmp = ImageBitmap_res()
+    val bmp = rememberBg()
     val sim = remember { SloshSim() }
     val shaderPaint = remember(bmp) { androidx.compose.ui.graphics.Paint().apply { shader = androidx.compose.ui.graphics.ImageShader(bmp) } }
     var tick by remember { mutableIntStateOf(0) }
     val tiltX = remember { floatArrayOf(0f) }
     val kick = remember { floatArrayOf(0f, 0f) }
+    val bw0 = bmp.width.toFloat()
+    val bh0 = bmp.height.toFloat()
+
+    // malla fija y pesos de cada hielo en cada vertice (se calculan una sola vez)
+    val grid = remember(bmp) {
+        val xl = ArrayList<Float>()
+        val cols = 46
+        for (i in 0..cols) xl.add(0.105f + (0.962f - 0.105f) * i / cols)
+        val yl = ArrayList<Float>()
+        var yv = 0.30f
+        while (yv < 0.42f) { yl.add(yv); yv += 0.015f }
+        while (yv < 0.49f) { yl.add(yv); yv += 0.02f }
+        while (yv < 0.56f) { yl.add(yv); yv += 0.004f }
+        while (yv < 0.775f) { yl.add(yv); yv += 0.008f }
+        yl.add(0.775f)
+        val nc = xl.size
+        val nr = yl.size
+        val w = FloatArray(nc * nr * NB)
+        for (j in 0 until nr) for (i in 0 until nc) {
+            val bx = xl[i] * bw0
+            val by = yl[j] * bh0
+            if (yl[j] < 0.56f) continue
+            for (k in 0 until NB) {
+                val m = if (ptInPoly(bx, by, ICE[k])) 1f else {
+                    val dd = distPoly(bx, by, ICE[k])
+                    val f = (1f - dd / 34f).coerceIn(0f, 1f)
+                    f * f * (3f - 2f * f)
+                }
+                w[(j * nc + i) * NB + k] = m
+            }
+        }
+        val ind = IntArray((nr - 1) * (nc - 1) * 6)
+        var q = 0
+        for (j in 0 until nr - 1) for (i in 0 until nc - 1) {
+            val a0 = j * nc + i
+            ind[q++] = a0; ind[q++] = a0 + 1; ind[q++] = a0 + nc
+            ind[q++] = a0 + 1; ind[q++] = a0 + nc + 1; ind[q++] = a0 + nc
+        }
+        val cx = FloatArray(NB); val cy = FloatArray(NB)
+        for (k in 0 until NB) {
+            var sx = 0f; var sy = 0f
+            val n = ICE[k].size / 2
+            for (p in 0 until n) { sx += ICE[k][2 * p]; sy += ICE[k][2 * p + 1] }
+            cx[k] = sx / n; cy[k] = sy / n
+        }
+        Grid(xl.toFloatArray(), yl.toFloatArray(), ind, w, cx, cy)
+    }
 
     DisposableEffect(Unit) {
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -99,8 +181,6 @@ fun SloshBg() {
         onDispose { sm?.unregisterListener(l) }
     }
 
-    val bw0 = bmp.width.toFloat()
-    val bh0 = bmp.height.toFloat()
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
@@ -113,8 +193,8 @@ fun SloshBg() {
                 val kx = kick[0]; val ky = kick[1]
                 kick[0] = 0f; kick[1] = 0f
                 val tn = (-tiltX[0] / 9.81f * 0.8f).coerceIn(-1.1f, 1.1f)
+                // superficie del liquido (ondas suaves que corren por el vaso)
                 s.lv += ky * 14f
-                s.xv += -kx * 20f
                 for (i in 0 until HN) s.hv[i] += -kx * 38f * ((i.toFloat() / (HN - 1)) - 0.5f) * 2f
                 val sub = 2
                 val dtt = dt / sub
@@ -127,7 +207,7 @@ fun SloshBg() {
                         s.hv[i] += (110f * (l + r - 2f * s.h[i]) - 5f * (s.h[i] - tg) - 2.4f * s.hv[i]) * dtt
                     }
                     for (i in 0 until HN) {
-                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-250f, 250f)
+                        s.h[i] = (s.h[i] + s.hv[i] * dtt).coerceIn(-330f, 330f)
                         mean += s.h[i] - tn * ((i.toFloat() / (HN - 1)) - 0.5f) * 800f
                     }
                     mean /= HN
@@ -135,15 +215,13 @@ fun SloshBg() {
                 }
                 s.lv += (-10f * s.lvl - 2.4f * s.lv) * dt
                 s.lvl = (s.lvl + s.lv * dt).coerceIn(-18f, 18f)
-                s.xv += (-9f * s.tx - 2.4f * s.xv) * dt
-                s.tx = (s.tx + s.xv * dt).coerceIn(-30f, 30f)
-                var mh = 0f
-                for (i in 0 until HN) mh = max(mh, abs(s.hv[i]))
-                // hielos: flotan, se balancean solos y se mueven con el vaso
+                // hielos: piezas rigidas que flotan, giran y se desplazan solas
                 val tw = tiltX[0] / 9.81f
-                for (k in 0 until 3) {
-                    val tgx = (tw * (95f + 15f * k)).coerceIn(-36f, 36f) + sin(s.t * 0.45f + k * 1.3f) * 9f
-                    val tgy = sin(s.t * 0.9f + k * 2.1f) * 7f - s.h[(HN * (0.25f + 0.25f * k)).toInt().coerceIn(0, HN - 1)] * 0.18f
+                for (k in 0 until NB) {
+                    val hx = (grid.cx[k] / bw0 - 0.165f) / (0.905f - 0.165f)
+                    val hi = (hx.coerceIn(0f, 1f) * (HN - 1)).toInt().coerceIn(0, HN - 1)
+                    val tgx = (tw * (95f + 15f * k)).coerceIn(-40f, 40f) + sin(s.t * 0.45f + k * 1.3f) * 10f
+                    val tgy = sin(s.t * 0.9f + k * 2.1f) * 7f - s.h[hi] * 0.22f
                     val tgr = sin(s.t * 0.6f + k * 1.7f) * 3f - tw * 6f
                     s.ixv[k] += -kx * (15f - 2f * k)
                     s.iyv[k] += ky * 9f
@@ -152,43 +230,55 @@ fun SloshBg() {
                     s.ixv[k] += (-7f * (s.ix[k] - tgx) - 2.0f * s.ixv[k]) * dt
                     s.iyv[k] += (-8f * (s.iy[k] - tgy) - 2.2f * s.iyv[k]) * dt
                     s.irv[k] += (-10f * (s.ir[k] - tgr) - 2.4f * s.irv[k]) * dt
-                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-40f, 40f)
-                    s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-24f, 24f)
-                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-9f, 9f)
+                    s.ix[k] = (s.ix[k] + s.ixv[k] * dt).coerceIn(-45f, 45f)
+                    s.iy[k] = (s.iy[k] + s.iyv[k] * dt).coerceIn(-30f, 30f)
+                    s.ir[k] = (s.ir[k] + s.irv[k] * dt).coerceIn(-7f, 7f)
                 }
-                // derrame: si el liquido se amontona contra una pared por una sacudida fuerte, se sale por el borde
-                s.cool -= dt
-                s.lost = max(0f, s.lost - dt * 0.5f)
+                // rebosa por el borde: un chorro continuo que cae por fuera del vaso
                 val crestR = -s.h[HN - 2]
                 val crestL = -s.h[1]
-                val crest = max(crestR, crestL)
-                if (crest > 165f && s.lost < 28f && s.cool <= 0f) {
-                    val right = crestR > crestL
-                    val n = (((crest - 165f) / 35f).toInt() + 1).coerceAtMost(3)
-                    s.cool = 0.025f
-                    val ySp = 0.505f - crest * (bw0 / 1080f) / bh0 * 0.8f
-                    for (q in 0 until n) for (i in 0 until 36) {
-                        val o = i * 6
-                        if (s.d[o + 4] <= 0f) {
-                            s.d[o] = if (right) 0.94f else 0.095f
-                            s.d[o + 1] = ySp
-                            s.d[o + 2] = (if (right) 1f else -1f) * (0.10f + Random.nextFloat() * 0.22f)
-                            s.d[o + 3] = -(0.55f + Random.nextFloat() * 0.25f)
-                            s.d[o + 4] = 1f
-                            s.d[o + 5] = 2.5f + Random.nextFloat() * 6f
-                            s.lost = min(30f, s.lost + 0.5f)
-                            break
+                val thr = 285f
+                for (side in 0..1) {
+                    val crest = if (side == 1) crestR else crestL
+                    val target = if (crest > thr && s.lost < 38f) ((crest - thr) / 45f).coerceIn(0.3f, 1f) else 0f
+                    s.inten[side] += (target - s.inten[side]) * min(1f, dt * 6f)
+                    if (s.inten[side] > 0.06f) {
+                        s.head[side] = min(1f, s.head[side] + dt * 2.6f)
+                        s.tail[side] = 0f
+                        s.lost = min(40f, s.lost + dt * 9f * s.inten[side])
+                        if (s.head[side] >= 1f) {
+                            s.flow = min(1f, s.flow + dt * 2f)
+                            s.puddle = min(1f, s.puddle + dt * 0.10f * s.inten[side])
+                            if (Random.nextFloat() < dt * 22f * s.inten[side]) {
+                                for (i in 0 until 30) {
+                                    val o = i * 6
+                                    if (s.d[o + 4] <= 0f) {
+                                        s.d[o] = if (side == 1) 0.985f else 0.045f
+                                        s.d[o + 1] = 0.80f
+                                        s.d[o + 2] = (Random.nextFloat() - 0.5f) * 0.22f
+                                        s.d[o + 3] = -(0.08f + Random.nextFloat() * 0.22f)
+                                        s.d[o + 4] = 1f
+                                        s.d[o + 5] = 1.5f + Random.nextFloat() * 2.5f
+                                        break
+                                    }
+                                }
+                            }
                         }
+                    } else if (s.head[side] > 0f) {
+                        s.tail[side] = min(s.head[side], s.tail[side] + dt * 2.2f)
+                        if (s.tail[side] >= s.head[side]) { s.head[side] = 0f; s.tail[side] = 0f }
                     }
                 }
+                s.lost = max(0f, s.lost - dt * 0.5f)
                 s.puddle = max(0f, s.puddle - dt * 0.02f)
-                for (i in 0 until 36) {
+                for (i in 0 until 30) {
                     val o = i * 6
                     if (s.d[o + 4] > 0f) {
-                        s.d[o + 3] += 2.4f * dt
+                        s.d[o + 3] += 1.6f * dt
                         s.d[o] += s.d[o + 2] * dt
                         s.d[o + 1] += s.d[o + 3] * dt
-                        if (s.d[o + 1] > 0.80f) { s.d[o + 4] = 0f; s.puddle = min(1f, s.puddle + 0.012f) }
+                        s.d[o + 4] -= dt * 1.4f
+                        if (s.d[o + 1] > 0.815f) s.d[o + 4] = 0f
                     }
                 }
                 tick++
@@ -204,7 +294,8 @@ fun SloshBg() {
         if (!Perf.low) Canvas(Modifier.fillMaxSize()) {
             @Suppress("UNUSED_EXPRESSION") tick
             val s = sim
-            val bw = bmp.width.toFloat(); val bh = bmp.height.toFloat()
+            val bw = bw0
+            val bh = bh0
             val sc = max(size.width / bw, size.height / bh)
             val ox = (size.width - bw * sc) / 2f
             val oy = (size.height - bh * sc) / 2f
@@ -214,66 +305,58 @@ fun SloshBg() {
             val Y0 = 0.505f
             val YB = 0.768f
             val u0 = bw / 1080f
-            fun dispAt(fx: Float, fy: Float): Pair<Float, Float> {
-                val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
-                val i0 = p.toInt().coerceAtMost(HN - 2)
-                val f = p - i0
-                val f2 = f * f * (3f - 2f * f)
-                val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
-                val dys = (s.lvl + s.lost + hI) * u0
+            val nc = grid.xs.size
+            val nr = grid.ys.size
+            val pos = ArrayList<Offset>(nc * nr)
+            val tex = ArrayList<Offset>(nc * nr)
+            val colr = ArrayList<Color>(nc * nr)
+            val sinK = FloatArray(NB) { sin(Math.toRadians(s.ir[it].toDouble())).toFloat() }
+            val cosK = FloatArray(NB) { cos(Math.toRadians(s.ir[it].toDouble())).toFloat() }
+            for (j in 0 until nr) {
+                val fy = grid.ys[j]
+                val by = fy * bh
                 val k = ((YB - fy) / (YB - Y0)).coerceIn(0f, 1f)
                 val wy = if (fy < Y0) {
-                    val k2 = ((fy - 0.40f) / (Y0 - 0.40f)).coerceIn(0f, 1f)
-                    k2 * k2 * (3f - 2f * k2)
+                    val k2 = ((fy - 0.37f) / 0.03f).coerceIn(0f, 1f)
+                    if (fy >= 0.40f) 1f else k2 * k2 * (3f - 2f * k2)
                 } else k * k * (3f - 2f * k) * 0.6f + k * 0.4f
-                val el = ((fx - 0.165f) / 0.06f).coerceIn(0f, 1f)
-                val er = ((0.905f - fx) / 0.05f).coerceIn(0f, 1f)
-                val e0 = minOf(el, er)
-                val e = e0 * e0 * (3f - 2f * e0)
-                val dy = dys * wy
-                var dx = 0f
-                var dyi = 0f
-                val fb = ((0.762f - fy) / 0.035f).coerceIn(0f, 1f)
-                for (kk in 0 until 3) {
-                    val ex = fx - ICE_CX[kk]
-                    val ey = (fy - ICE_CY[kk]) * bh / bw
-                    val d2 = (ex * ex + ey * ey) / (ICE_R[kk] * ICE_R[kk])
-                    if (d2 < 4f) {
-                        val w = Math.exp((-d2 * 1.3f).toDouble()).toFloat() * fb
-                        val th = Math.toRadians(s.ir[kk].toDouble()).toFloat()
-                        dx += (s.ix[kk] - th * ey * 1080f) * w
-                        dyi += (s.iy[kk] + th * ex * 1080f) * w
+                for (i in 0 until nc) {
+                    val fx = grid.xs[i]
+                    val bx = fx * bw
+                    val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
+                    val i0 = p.toInt().coerceAtMost(HN - 2)
+                    val f = p - i0
+                    val f2 = f * f * (3f - 2f * f)
+                    val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
+                    var dy = (s.lvl + s.lost + hI) * u0 * wy
+                    var dx = 0f
+                    val base = (j * nc + i) * NB
+                    var m = 0f
+                    for (kk in 0 until NB) m += grid.wgt[base + kk]
+                    if (m > 0.001f) {
+                        val norm = if (m > 1f) 1f / m else 1f
+                        var rx = 0f; var ry = 0f
+                        var wsum = 0f
+                        for (kk in 0 until NB) {
+                            val w = grid.wgt[base + kk] * norm
+                            if (w <= 0f) continue
+                            val qx = bx - grid.cx[kk]
+                            val qy = by - grid.cy[kk]
+                            val tx = s.ix[kk] * u0 + (cosK[kk] - 1f) * qx - sinK[kk] * qy
+                            val ty = s.iy[kk] * u0 + sinK[kk] * qx + (cosK[kk] - 1f) * qy
+                            rx += w * tx; ry += w * ty; wsum += w
+                        }
+                        val wl = 1f - wsum
+                        dy = dy * wl + ry
+                        dx = rx
                     }
+                    pos.add(Offset(ox + bx * sc, oy + by * sc))
+                    tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), (by - dy).coerceIn(0f, bh - 1f)))
+                    colr.add(Color.White)
                 }
-                return Pair(dx * u0 * e, dy + dyi * u0)
             }
-            val xs = ArrayList<Float>()
-            val cols = 46
-            for (i in 0..cols) xs.add(0.105f + (0.962f - 0.105f) * i / cols)
-            val ys = ArrayList<Float>()
-            var yv = 0.30f
-            while (yv < 0.485f) { ys.add(yv); yv += 0.02f }
-            while (yv < 0.56f) { ys.add(yv); yv += 0.004f }
-            while (yv < 0.775f) { ys.add(yv); yv += 0.012f }
-            ys.add(0.775f)
-            val pos = ArrayList<Offset>(xs.size * ys.size)
-            val tex = ArrayList<Offset>(xs.size * ys.size)
-            val colr = ArrayList<Color>(xs.size * ys.size)
-            for (fyv in ys) for (fxv in xs) {
-                val (dx, dy) = dispAt(fxv, fyv)
-                val bx = fxv * bw
-                val by = fyv * bh
-                pos.add(Offset(ox + bx * sc, oy + by * sc))
-                tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), (by - dy).coerceIn(0f, bh - 1f)))
-                colr.add(Color.White)
-            }
-            val idx = ArrayList<Int>()
-            val nc = xs.size
-            for (j in 0 until ys.size - 1) for (i in 0 until nc - 1) {
-                val a0 = j * nc + i
-                idx.add(a0); idx.add(a0 + 1); idx.add(a0 + nc)
-                idx.add(a0 + 1); idx.add(a0 + nc + 1); idx.add(a0 + nc)
-            }
+            val idxList = ArrayList<Int>(grid.idx.size)
+            for (v in grid.idx) idxList.add(v)
             val clip = Path().apply {
                 moveTo(px(0.115f), py(0.31f)); lineTo(px(0.96f), py(0.31f))
                 lineTo(px(0.938f), py(0.772f)); lineTo(px(0.12f), py(0.772f)); close()
@@ -282,42 +365,68 @@ fun SloshBg() {
                 drawIntoCanvas { cv ->
                     cv.drawVertices(
                         androidx.compose.ui.graphics.Vertices(
-                            androidx.compose.ui.graphics.VertexMode.Triangles, pos, tex, colr, idx,
+                            androidx.compose.ui.graphics.VertexMode.Triangles, pos, tex, colr, idxList,
                         ),
                         androidx.compose.ui.graphics.BlendMode.Modulate, shaderPaint,
                     )
                 }
             }
-            // 4) liquido que se sale por el borde
-            for (i in 0 until 36) {
+            // chorros que rebosan por el borde y bajan por fuera del vaso
+            for (side in 0..1) {
+                if (s.head[side] <= s.tail[side]) continue
+                val dirv = if (side == 1) 1f else -1f
+                val xr = if (side == 1) 0.958f else 0.068f
+                val path = Path().apply {
+                    moveTo(px(xr), py(0.338f))
+                    cubicTo(px(xr + dirv * 0.012f), py(0.332f), px(xr + dirv * 0.028f), py(0.345f), px(xr + dirv * 0.032f), py(0.385f))
+                    lineTo(px(xr + dirv * 0.034f), py(0.80f))
+                }
+                val pm = PathMeasure()
+                pm.setPath(path, false)
+                val len = pm.length
+                val seg = Path()
+                pm.getSegment(len * s.tail[side], len * s.head[side], seg, true)
+                val wI = s.inten[side].coerceAtLeast(0.15f)
+                drawPath(seg, Color(0xFF8A430F).copy(alpha = 0.95f), style = Stroke(width = (4f + 8f * wI) * u, cap = StrokeCap.Round))
+                drawPath(seg, Color(0xFFC77A2B).copy(alpha = 0.95f), style = Stroke(width = (2.5f + 5f * wI) * u, cap = StrokeCap.Round))
+                val ph = (s.t * 2.2f) % 1f
+                drawPath(seg, Color(0xFFFFE2B0).copy(alpha = 0.75f), style = Stroke(
+                    width = (1.2f + 1.5f * wI) * u, cap = StrokeCap.Round,
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(34f * u, 46f * u), ph * 80f * u),
+                ))
+                // gota en el borde del vaso
+                drawCircle(Color(0xFFC77A2B).copy(alpha = 0.9f), (3f + 4f * wI) * u, Offset(px(xr), py(0.338f)))
+            }
+            // salpicaduras al caer en la mesa
+            for (i in 0 until 30) {
                 val o = i * 6
                 if (s.d[o + 4] > 0f) {
                     val c = Offset(px(s.d[o]), py(s.d[o + 1]))
                     val r = s.d[o + 5] * u
-                    val tail = Offset(c.x - s.d[o + 2] * 0.02f * bw * sc * 4f, c.y - s.d[o + 3] * 0.02f * bh * sc * 4f)
-                    drawLine(Color(0xFFB9661F), tail, c, strokeWidth = r * 2f, cap = androidx.compose.ui.graphics.StrokeCap.Round, alpha = 0.92f)
-                    drawLine(Color(0xFFFFD9A0), Offset(tail.x - r * 0.3f, tail.y - r * 0.2f), Offset(c.x - r * 0.3f, c.y - r * 0.3f), strokeWidth = r * 0.6f, cap = androidx.compose.ui.graphics.StrokeCap.Round, alpha = 0.55f)
+                    val a = s.d[o + 4].coerceIn(0f, 1f)
+                    drawCircle(Color(0xFFB9661F).copy(alpha = 0.9f * a), r, c)
+                    drawCircle(Color(0xFFFFE2B0).copy(alpha = 0.6f * a), r * 0.35f, Offset(c.x - r * 0.3f, c.y - r * 0.3f))
                 }
             }
-            // 5) charco en la mesa
+            // charco en la mesa
             if (s.puddle > 0.01f) {
-                val p = s.puddle.coerceAtMost(1f)
+                val pd = s.puddle.coerceAtMost(1f)
                 val cxp = px(0.5f)
-                val cyp = py(0.805f)
-                val wp = (0.5f + 0.45f * p) * bw * sc
-                val hp = (0.014f + 0.02f * p) * bh * sc
+                val cyp = py(0.808f)
+                val wp = (0.45f + 0.55f * pd) * bw * sc
+                val hp = (0.010f + 0.016f * pd) * bh * sc
                 drawOval(
                     androidx.compose.ui.graphics.Brush.radialGradient(
-                        listOf(Color(0xCC9A4A14).copy(alpha = 0.75f * p.coerceAtLeast(0.3f)), Color.Transparent),
+                        listOf(Color(0xFFA2501A).copy(alpha = 0.75f * pd.coerceAtLeast(0.3f)), Color.Transparent),
                         center = Offset(cxp, cyp), radius = wp / 2f,
                     ),
                     topLeft = Offset(cxp - wp / 2f, cyp - hp), size = androidx.compose.ui.geometry.Size(wp, hp * 2f),
                 )
-                drawOval(Color(0xFFFFD9A0).copy(alpha = 0.18f * p), topLeft = Offset(cxp - wp * 0.25f, cyp - hp * 0.35f), size = androidx.compose.ui.geometry.Size(wp * 0.35f, hp * 0.35f))
+                drawOval(Color(0xFFFFE2B0).copy(alpha = 0.2f * pd), topLeft = Offset(cxp - wp * 0.22f, cyp - hp * 0.35f), size = androidx.compose.ui.geometry.Size(wp * 0.3f, hp * 0.3f))
             }
         }
     }
 }
 
 @Composable
-private fun ImageBitmap_res() = ImageBitmap.imageResource(R.drawable.bg_mesa)
+private fun rememberBg(): ImageBitmap = ImageBitmap.imageResource(R.drawable.bg_mesa)
