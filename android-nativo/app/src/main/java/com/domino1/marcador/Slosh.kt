@@ -530,9 +530,9 @@ fun SloshBg() {
                         val tg = pm.getTangent(dd)
                         val nx = -tg.y; val ny = tg.x
                         val along = dd / len
-                        val wob = 1f + 0.30f * sin(along * 10f - s.t * 6f + shift) + 0.16f * sin(along * 23f - s.t * 11f + shift * 2f) + 0.06f * sin(along * 41f - s.t * 19f + shift)
+                        val wob = 1f + 0.42f * sin(along * 9f - s.t * 8f + shift) + 0.22f * sin(along * 21f - s.t * 14f + shift * 2f) + 0.06f * sin(along * 41f - s.t * 19f + shift)
                         // el chorro serpentea: ondas laterales que bajan y crecen hacia abajo
-                        val lat = (sin(along * 7f - s.t * 4.2f + shift * 0.6f) + 0.45f * sin(along * 13f - s.t * 7.5f + shift)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (2.5f + 6f * wI) * u * dirv * -1f
+                        val lat = (sin(along * 5.5f - s.t * 5.5f + shift * 0.6f) + 0.6f * sin(along * 11f - s.t * 9f + shift) + 0.3f * sin(along * 19f - s.t * 13f)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (7f + 15f * wI) * u * dirv * -1f
                         var wd = (4f + 20f * wI) * u * wf * wob * (1f - 0.38f * along)
                         if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
                         if (uu < 0.05f) wd *= 0.55f + 9f * uu
