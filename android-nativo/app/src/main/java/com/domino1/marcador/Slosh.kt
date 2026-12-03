@@ -194,7 +194,7 @@ fun SloshBg() {
                 val er = ((0.905f - fx) / 0.05f).coerceIn(0f, 1f)
                 val e0 = minOf(el, er)
                 val e = e0 * e0 * (3f - 2f * e0)
-                val dy = dys * wy * (0.25f + 0.75f * e)
+                val dy = dys * wy
                 val dx = s.tx * u0 * k * ((fy - 0.45f) / 0.1f).coerceIn(0f, 1f) * e
                 return Pair(dx, dy)
             }
