@@ -429,15 +429,8 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                             }
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettingChip(tx(s.lang, "+ Agregar botón", "+ Add button"), false) { qName = ""; qPts = ""; askQuick = true }
-                        SettingChip(tx(s.lang, "Ejemplo: Rep. Dominicana", "Example: Dominican Rep."), false) {
-                            if (s.quickButtons.none { it.name == "Capicúa" }) vm.addQuickButton("Capicúa", 25)
-                            if (s.quickButtons.none { it.name == "Paso a la redonda" }) vm.addQuickButton("Paso a la redonda", 25)
-                        }
-                    }
                     Text(
-                        tx(s.lang, "Cada país tiene sus reglas: crea tus botones con el nombre y los puntos. Salen en el panel de anotar y, al tocarlos, suman sus puntos como extras.", "Every country has its own rules: create buttons with a name and points. They show in the scoring panel and add their points as extras when tapped."),
+                        tx(s.lang, "Aquí puedes borrar tus botones. Para crear uno nuevo, abre el panel de anotar puntos (el +) y toca \"+ Agregar botón\", debajo de Extras.", "Here you can delete your buttons. To create a new one, open the scoring panel (the +) and tap \"+ Add button\", below Extras."),
                         color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
                     )
                 }

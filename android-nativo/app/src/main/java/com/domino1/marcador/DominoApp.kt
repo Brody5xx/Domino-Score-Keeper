@@ -542,6 +542,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     addFor = null
                 },
                 quick = s.quickButtons,
+                onCreateQuick = { n, v -> vm.addQuickButton(n, v) },
                 onQuick = { qb, both, whoDid ->
                     vm.addEntry(addPlayer.id, qb.points, true, false, whoDid, qb.name)
                     if (both) partnerOf(addPlayer.id)?.let { vm.addEntry(it.id, qb.points, true, false, "", qb.name) }
@@ -1024,6 +1025,7 @@ private fun AddDialog(
     onDismiss: () -> Unit,
     onAdd: (Int, Boolean, Boolean, String) -> Unit,
     quick: List<QuickButton>,
+    onCreateQuick: (String, Int) -> Unit,
     onQuick: (QuickButton, Boolean, String) -> Unit,
     onTie: (Boolean) -> Unit,
 ) {
@@ -1031,6 +1033,9 @@ private fun AddDialog(
     var extra by remember { mutableStateOf(false) }
     var both by remember { mutableStateOf(false) }
     var who by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    var qName by remember { mutableStateOf("") }
+    var qPts by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
@@ -1113,26 +1118,63 @@ private fun AddDialog(
             Spacer(Modifier.height(10.dp))
             if (hasPartner) BoxCheckRow(t.forBoth, both) { both = it }
             BoxCheckRow(t.extraToggle, extra) { extra = it }
-            if (quick.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Text(tx(t.lang, "Botones rápidos", "Quick buttons"), color = C.muted, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                SimpleFlow(Modifier.fillMaxWidth(), 8.dp, 8.dp) {
-                    quick.forEach { qb ->
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, Color(0xFF22C55E), RoundedCornerShape(50))
-                                .hClickable(bounce = true) {
-                                    onQuick(qb, both, who)
-                                    if (text.isBlank()) onDismiss()
-                                }.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(qb.name, color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Spacer(Modifier.width(6.dp))
-                            Text("+${qb.points}", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+            Spacer(Modifier.height(12.dp))
+            Text(tx(t.lang, "Botones rápidos", "Quick buttons"), color = C.muted, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            SimpleFlow(Modifier.fillMaxWidth(), 8.dp, 8.dp) {
+                quick.forEach { qb ->
+                    Row(
+                        Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, Color(0xFF22C55E), RoundedCornerShape(50))
+                            .hClickable(bounce = true) {
+                                onQuick(qb, both, who)
+                                if (text.isBlank()) onDismiss()
+                            }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(qb.name, color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.width(6.dp))
+                        Text("+${qb.points}", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).border(1.dp, C.muted, RoundedCornerShape(50))
+                        .hClickable(bounce = true) { qName = ""; qPts = ""; creating = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Fi.Plus, null, tint = C.muted, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(tx(t.lang, "Agregar botón", "Add button"), color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            if (creating) {
+                AlertDialog(
+                    onDismissRequest = { creating = false },
+                    containerColor = C.card,
+                    title = { Text(tx(t.lang, "Nuevo botón rápido", "New quick button"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = qName, onValueChange = { qName = it.take(20) }, singleLine = true,
+                                placeholder = { Text(tx(t.lang, "Nombre (ej. Capicúa)", "Name (e.g. Capicua)"), color = C.muted) },
+                                textStyle = TextStyle(color = C.fg, fontSize = 18.sp), colors = fieldColors(),
+                            )
+                            OutlinedTextField(
+                                value = qPts, onValueChange = { v -> qPts = v.filter { it.isDigit() }.take(4) }, singleLine = true,
+                                placeholder = { Text(tx(t.lang, "Puntos (ej. 25)", "Points (e.g. 25)"), color = C.muted) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = TextStyle(color = C.fg, fontSize = 18.sp), colors = fieldColors(),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val v = qPts.toIntOrNull()
+                            if (qName.isNotBlank() && v != null && v > 0) onCreateQuick(qName, v)
+                            creating = false
+                        }) { Text(t.save, color = C.primary, fontWeight = FontWeight.Bold) }
+                    },
+                    dismissButton = { TextButton(onClick = { creating = false }) { Text(t.cancel, color = C.fg) } },
+                )
             }
             Spacer(Modifier.height(10.dp))
             Row(
