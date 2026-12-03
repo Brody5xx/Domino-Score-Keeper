@@ -328,7 +328,13 @@ fun SloshBg() {
                     val f = p - i0
                     val f2 = f * f * (3f - 2f * f)
                     val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
-                    var dy = (s.lvl + s.lost + hI) * u0 * wy
+                    val dsrf = s.lvl + s.lost + hI
+                    val wyUse = if (dsrf > 0f && fy < Y0) {
+                        // al bajar el liquido no se arrastra el borde del vaso
+                        val k3 = ((fy - 0.43f) / 0.05f).coerceIn(0f, 1f)
+                        k3 * k3 * (3f - 2f * k3)
+                    } else wy
+                    var dy = dsrf * u0 * wyUse
                     var dx = 0f
                     val base = (j * nc + i) * NB
                     var m = 0f
