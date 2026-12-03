@@ -96,20 +96,20 @@ fun SloshBg() {
                 s.t += dt
                 val kx = kick[0]; val ky = kick[1]
                 kick[0] = 0f; kick[1] = 0f
-                val target = (-tiltX[0] / 9.81f * 16f).coerceIn(-11f, 11f) + sin(s.t * 1.3f) * 0.4f
-                s.av += -kx * 9f
+                val target = (-tiltX[0] / 9.81f * 16f).coerceIn(-11f, 11f) + sin(s.t * 0.7f) * 0.4f
+                s.av += -kx * 6f
                 s.lv += ky * 14f
-                s.xv += -kx * 30f
-                s.ampv += abs(kx) * 18f + abs(ky) * 10f
-                s.av += (-34f * (s.ang - target) - 2.4f * s.av) * dt
+                s.xv += -kx * 20f
+                s.ampv += abs(kx) * 11f + abs(ky) * 6f
+                s.av += (-12f * (s.ang - target) - 2.8f * s.av) * dt
                 s.ang = (s.ang + s.av * dt).coerceIn(-15f, 15f)
-                s.lv += (-30f * s.lvl - 3f * s.lv) * dt
+                s.lv += (-10f * s.lvl - 2.4f * s.lv) * dt
                 s.lvl = (s.lvl + s.lv * dt).coerceIn(-22f, 22f)
-                s.xv += (-26f * s.tx - 2.8f * s.xv) * dt
+                s.xv += (-9f * s.tx - 2.4f * s.xv) * dt
                 s.tx = (s.tx + s.xv * dt).coerceIn(-34f, 34f)
-                s.ampv += (-22f * s.amp - 2.2f * s.ampv) * dt
+                s.ampv += (-8f * s.amp - 2.0f * s.ampv) * dt
                 s.amp = (s.amp + s.ampv * dt).coerceIn(-26f, 26f)
-                s.phase += dt * 7f
+                s.phase += dt * 3.2f
                 // derrame cuando se sacude fuerte
                 val energy = abs(s.av) * 1.6f + abs(s.amp) + abs(s.lv) * 0.5f
                 s.cool -= dt
