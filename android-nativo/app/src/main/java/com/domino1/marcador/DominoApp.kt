@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
@@ -228,6 +229,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     val sNow by androidx.compose.runtime.rememberUpdatedState(s)
     var pendingPts by remember { mutableStateOf(0) }
     var pendingQuick by remember { mutableStateOf<QuickButton?>(null) }
+    var pendingConfirm by remember { mutableStateOf(false) }
     val assistant = remember {
         VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }, {
             val st = sNow
@@ -251,6 +253,18 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 else tx(cs.lang, "No hay anotaciones", "No entries")
             }
             val normText = normalizeText(text)
+            if (pendingConfirm) {
+                pendingConfirm = false
+                val yes = normText.split(" ").any { it in setOf("si", "yes", "oui", "sim", "claro", "dale", "ok", "okay", "vale", "confirmo", "seguro", "sure") }
+                if (yes) { vm.restartAll(); done(tx(cs.lang, "Partida nueva", "New game"), false) }
+                else done(tx(cs.lang, "Cancelado", "Cancelled"), false)
+                return@VoiceAssistant
+            }
+            if (listOf("nueva partida", "new game", "nouvelle partie", "nuova partita", "nova partida", "empezar de nuevo", "reiniciar").any { normText.contains(it) }) {
+                pendingConfirm = true
+                done(tx(cs.lang, "¿Empezar una partida nueva? Di sí para confirmar", "Start a new game? Say yes to confirm"), true)
+                return@VoiceAssistant
+            }
             val pq = pendingQuick
             if (pq != null) {
                 val tm = findTeam(normText, cs, ct)
@@ -311,6 +325,15 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 done(msg, keep)
             }
         }
+    }
+    var prevWin2 by remember { mutableStateOf(winCount) }
+    LaunchedEffect(winCount) {
+        if (winCount > prevWin2 && assistant.active && tutStep == null) {
+            kotlinx.coroutines.delay(2300)
+            val names = glow.mapNotNull { id -> s.players.firstOrNull { it.id == id } }.joinToString(" / ") { translatePlayerName(it.name, t) }
+            if (names.isNotBlank()) Voice.speak(tx(s.lang, "{who} ganó la partida", "{who} won the game").replace("{who}", names), s.lang)
+        }
+        prevWin2 = winCount
     }
     val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -421,7 +444,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(MicIcon, null, tint = if (assistant.failed) C.destructive else C.primary, modifier = Modifier.size(18.dp))
+                if (assistant.thinking || assistant.commandMode) MicWave(C.primary)
+                else Icon(MicIcon, null, tint = if (assistant.failed) C.destructive else C.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(line, color = C.fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -446,7 +470,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 }
             }
         }
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 640.dp).fillMaxSize().systemBarsPadding().imePadding()) {
             // ── Barra de arriba: metas ──
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -491,7 +515,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         .border(if (assistant.active) 2.dp else 1.dp, if (assistant.active) C.primary else C.border, RoundedCornerShape(10.dp))
                         .hClickable {
                             if (assistant.active) assistant.stop()
-                            else if (androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) assistant.start()
+                            else if (androidx.core.content.ContextCompat.checkSelfPermission(appCtx, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { turnBeep(false); assistant.start() }
                             else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
                         },
                     contentAlignment = Alignment.Center,
@@ -889,7 +913,7 @@ private fun TargetChip(text: String, selected: Boolean, modifier: Modifier = Mod
 @Composable
 private fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+        Modifier.tutTag("search").fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1682,5 +1706,20 @@ private fun Stepper(
                 .hClickable(enabled = canPlus, onClick = onPlus),
             contentAlignment = Alignment.Center,
         ) { Icon(Fi.Plus, null, tint = C.primary, modifier = Modifier.size(18.dp)) }
+    }
+}
+
+@Composable
+private fun MicWave(color: Color) {
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "wave")
+    Row(Modifier.height(18.dp).width(22.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(380, 520, 440, 600).forEachIndexed { i, ms ->
+            val h by tr.animateFloat(
+                0.25f, 1f,
+                androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(ms), androidx.compose.animation.core.RepeatMode.Reverse, androidx.compose.animation.core.StartOffset(i * 90)),
+                label = "w$i",
+            )
+            Box(Modifier.width(3.dp).fillMaxHeight(h).clip(RoundedCornerShape(2.dp)).background(color))
+        }
     }
 }

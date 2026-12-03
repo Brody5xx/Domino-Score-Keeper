@@ -2,6 +2,22 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "El micrófono activa el asistente: se queda escuchando hasta que digas la palabra clave." to arrayOf("O microfone ativa o assistente: ele fica ouvindo até você dizer a palavra-chave.", "Le micro active l'assistant : il écoute jusqu'à ce que tu dises le mot-clé.", "Il microfono attiva l'assistente: resta in ascolto finché non dici la parola chiave."),
+    "La búsqueda encuentra una mesa por su número o a un jugador por su nombre." to arrayOf("A busca encontra uma mesa pelo número ou um jogador pelo nome.", "La recherche trouve une table par son numéro ou un joueur par son nom.", "La ricerca trova un tavolo dal numero o un giocatore dal nome."),
+    "Di la palabra clave y una orden, por ejemplo: «anota 25 a Casa». También puedes preguntar por el marcador o por cualquier cosa de la app." to arrayOf("Diga a palavra-chave e uma ordem, por exemplo: «anota 25 para Casa». Você também pode perguntar pelo placar ou por qualquer coisa do app.", "Dis le mot-clé puis une commande, par exemple : « ajoute 25 à Casa ». Tu peux aussi demander le score ou n'importe quoi sur l'app.", "Di' la parola chiave e un comando, per esempio: «aggiungi 25 a Casa». Puoi anche chiedere il punteggio o qualsiasi cosa sull'app."),
+    "En el panel de puntos, «Agregar botón» crea botones con los puntos que tú elijas. También puedes decir su nombre al asistente." to arrayOf("No painel de pontos, «Adicionar botão» cria botões com os pontos que você escolher. Você também pode dizer o nome ao assistente.", "Dans le panneau des points, « Ajouter un bouton » crée des boutons avec les points de ton choix. Tu peux aussi dire leur nom à l'assistant.", "Nel pannello dei punti, «Aggiungi pulsante» crea pulsanti con i punti che scegli. Puoi anche dire il loro nome all'assistente."),
+    "{who} ganó la partida" to arrayOf("{who} venceu a partida", "{who} gagne la partie", "{who} vince la partita"),
+    "Partida nueva" to arrayOf("Nova partida", "Nouvelle partie", "Nuova partita"),
+    "Cancelado" to arrayOf("Cancelado", "Annulé", "Annullato"),
+    "¿Empezar una partida nueva? Di sí para confirmar" to arrayOf("Começar uma nova partida? Diga sim para confirmar", "Commencer une nouvelle partie ? Dis oui pour confirmer", "Iniziare una nuova partita? Di' sì per confermare"),
+    "Estrellas" to arrayOf("Estrelas", "Étoiles", "Stelle"),
+    "Brasas" to arrayOf("Brasas", "Braises", "Braci"),
+    "Compartir estadísticas" to arrayOf("Compartilhar estatísticas", "Partager les statistiques", "Condividi statistiche"),
+    "victorias" to arrayOf("vitórias", "victoires", "vittorie"),
+    "partidas" to arrayOf("partidas", "parties", "partite"),
+    "manos" to arrayOf("mãos", "mains", "mani"),
+    "mejor" to arrayOf("melhor", "meilleur", "migliore"),
+    "racha" to arrayOf("sequência", "série", "serie"),
     "{n} puntos más para {who}" to arrayOf("mais {n} pontos para {who}", "{n} points de plus pour {who}", "{n} punti in più per {who}"),
     "más {n}" to arrayOf("mais {n}", "plus {n}", "più {n}"),
     "Pensando…" to arrayOf("Pensando…", "Je réfléchis…", "Sto pensando…"),

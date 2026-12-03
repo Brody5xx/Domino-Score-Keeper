@@ -57,7 +57,7 @@ object TutorialRects {
 
 fun Modifier.tutTag(key: String): Modifier = this.onGloballyPositioned { TutorialRects.map[key] = it.boundsInRoot() }
 
-const val TUTORIAL_STEPS = 19
+const val TUTORIAL_STEPS = 23
 
 private fun stepTarget(step: Int): String? = when (step) {
     1 -> "chip200"
@@ -74,6 +74,8 @@ private fun stepTarget(step: Int): String? = when (step) {
     12 -> "restart"
     13, 14 -> "settings"
     15, 16, 17 -> "trophy"
+    18 -> "mic"
+    19 -> "search"
     else -> null
 }
 
@@ -145,7 +147,7 @@ fun TutorialOverlay(step: Int, t: Str, onStep: (Int) -> Unit, onClose: () -> Uni
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(t["tutStep$step"], color = C.fg, fontSize = 16.sp, lineHeight = 22.sp)
+            Text(tutText(step, t), color = C.fg, fontSize = 16.sp, lineHeight = 22.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${step + 1}/$TUTORIAL_STEPS", color = C.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 if (!last) {
@@ -210,4 +212,13 @@ private fun TutAddPanelMock(t: Str, modifier: Modifier) {
             ) { Text(t.add, color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
         }
     }
+}
+
+private fun tutText(step: Int, t: Str): String = when (step) {
+    18 -> tx(t.lang, "El micrófono activa el asistente: se queda escuchando hasta que digas la palabra clave.", "The microphone turns on the assistant: it keeps listening until you say the wake word.")
+    19 -> tx(t.lang, "La búsqueda encuentra una mesa por su número o a un jugador por su nombre.", "Search finds a table by its number or a player by name.")
+    20 -> tx(t.lang, "Di la palabra clave y una orden, por ejemplo: «anota 25 a Casa». También puedes preguntar por el marcador o por cualquier cosa de la app.", "Say the wake word and a command, for example: “add 25 to Home”. You can also ask about the score or anything in the app.")
+    21 -> tx(t.lang, "En el panel de puntos, «Agregar botón» crea botones con los puntos que tú elijas. También puedes decir su nombre al asistente.", "In the points panel, “Add button” creates buttons with the points you choose. You can also say their name to the assistant.")
+    22 -> t["tutStep18"]
+    else -> t["tutStep$step"]
 }

@@ -132,6 +132,10 @@ fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", mo
                 return@Box
             }
         }
+        if (theme == "aurora" || theme == "stars" || theme == "embers") {
+            AnimatedBg(theme)
+            return@Box
+        }
         val tiles = when (theme) {
             "diagonal" -> DIAGONAL
             "grid" -> GRID
@@ -250,4 +254,50 @@ private fun VideoBg(path: String, fit: String) {
             tv
         },
     )
+}
+
+@Composable
+private fun AnimatedBg(kind: String) {
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
+    val t by tr.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(20000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "bgt",
+    )
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val twoPi = (2 * Math.PI).toFloat()
+        when (kind) {
+            "aurora" -> {
+                val cols = listOf(Color(0xFF22C55E), Color(0xFF3B82F6), Color(0xFFA855F7))
+                cols.forEachIndexed { i, c ->
+                    val ph = t * twoPi + i * 2.1f
+                    val cx = w * (0.5f + 0.35f * kotlin.math.sin(ph))
+                    val cy = h * (0.25f + 0.2f * i + 0.08f * kotlin.math.cos(ph * 1.3f))
+                    drawCircle(
+                        brush = androidx.compose.ui.graphics.Brush.radialGradient(listOf(c.copy(alpha = 0.32f), Color.Transparent), center = Offset(cx, cy), radius = w * 0.7f),
+                        radius = w * 0.7f, center = Offset(cx, cy),
+                    )
+                }
+            }
+            "stars" -> {
+                for (i in 0 until 70) {
+                    val x = ((i * 7919) % 1000) / 1000f
+                    val y = ((i * 6007) % 1000) / 1000f
+                    val tw = 0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(t * twoPi * (1 + i % 3) + i))
+                    drawCircle(Color.White.copy(alpha = 0.55f * tw), radius = (1.2f + (i % 4) * 0.7f), center = Offset(x * w, y * h))
+                }
+            }
+            else -> {
+                for (i in 0 until 40) {
+                    val x = ((i * 7919) % 1000) / 1000f + 0.03f * kotlin.math.sin(t * twoPi * 2 + i)
+                    val prog = (t * (1 + i % 3) + (i * 0.137f)) % 1f
+                    val y = 1f - prog
+                    val warm = if (i % 2 == 0) Color(0xFFF97316) else Color(0xFFFBBF24)
+                    drawCircle(warm.copy(alpha = 0.65f * (1f - prog)), radius = 2f + (i % 4), center = Offset(x * w, y * h))
+                }
+            }
+        }
+    }
 }

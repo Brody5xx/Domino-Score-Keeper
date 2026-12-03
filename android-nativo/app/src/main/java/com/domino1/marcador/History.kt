@@ -334,6 +334,13 @@ private fun StatsTab(s: GameState, t: Str, onReset: () -> Unit) {
             StatTile(st.bestHand?.value ?: 0, L(lang, "Mejor mano", "Best hand"), Modifier.weight(1f))
         }
         st.teams.forEach { ts -> TeamCard(ts, lang) }
+        val shareCtx = androidx.compose.ui.platform.LocalContext.current
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.primary, RoundedCornerShape(14.dp)).hClickable { shareStatsImage(shareCtx, st, lang) }.padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(L(lang, "Compartir estadísticas", "Share stats"), color = C.primary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
         if (st.dominoBy.isNotEmpty()) {
             Panel(L(lang, "Quién dominó más manos", "Who went out most")) {
                 val mx = st.dominoBy.first().second.toFloat()
@@ -469,4 +476,58 @@ fun bestHandBefore(s: GameState): Int {
     for (g in s.previousGames) for (e in g.entries) if (!e.deleted && e.points > b) b = e.points
     for (e in s.entries.dropLast(1)) if (!e.deleted && e.points > b) b = e.points
     return b
+}
+
+fun shareStatsImage(ctx: android.content.Context, st: StatsResult, lang: String) {
+    try {
+        val teams = st.teams.take(8)
+        val w = 1080
+        val h = 420 + teams.size * 200
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), 0xFF171726.toInt(), 0xFF07070C.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        p.color = 0xFF22C55E.toInt(); p.textSize = 78f
+        c.drawText("DOMINO #1", w / 2f, 130f, p)
+        p.color = 0xFFAAAABB.toInt(); p.textSize = 40f; p.typeface = android.graphics.Typeface.DEFAULT
+        c.drawText(L(lang, "Estadísticas", "Stats") + "  ·  " + st.games + " " + L(lang, "partidas", "games") + "  ·  " + st.hands + " " + L(lang, "manos", "hands"), w / 2f, 205f, p)
+        var y = 260f
+        for (ts in teams) {
+            val col = android.graphics.Color.parseColor(ts.color)
+            val rate = if (ts.games == 0) 0 else ts.wins * 100 / ts.games
+            val r = android.graphics.RectF(60f, y, w - 60f, y + 175f)
+            p.style = android.graphics.Paint.Style.FILL
+            p.color = (col and 0x00FFFFFF) or 0x33000000
+            c.drawRoundRect(r, 40f, 40f, p)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 5f; p.color = col
+            c.drawRoundRect(r, 40f, 40f, p)
+            p.style = android.graphics.Paint.Style.FILL
+            p.textAlign = android.graphics.Paint.Align.LEFT
+            p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            p.color = col; p.textSize = 54f
+            c.drawText(ts.name.let { if (it.length > 14) it.take(13) + "…" else it }, 100f, y + 72f, p)
+            p.color = 0xFFAAAABB.toInt(); p.textSize = 34f; p.typeface = android.graphics.Typeface.DEFAULT
+            c.drawText("${ts.wins}/${ts.games} " + L(lang, "victorias", "wins") + "  ·  " + L(lang, "mejor", "best") + " +${ts.best}  ·  " + L(lang, "racha", "streak") + " ${ts.bestStreak}", 100f, y + 132f, p)
+            p.textAlign = android.graphics.Paint.Align.RIGHT
+            p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            p.color = 0xFFFFFFFF.toInt(); p.textSize = 90f
+            c.drawText("$rate%", w - 100f, y + 112f, p)
+            y += 200f
+        }
+        val dir = java.io.File(ctx.cacheDir, "share").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = java.io.File(dir, "domino_estadisticas.png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f)
+        val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(android.content.Intent.createChooser(i, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Throwable) {}
 }

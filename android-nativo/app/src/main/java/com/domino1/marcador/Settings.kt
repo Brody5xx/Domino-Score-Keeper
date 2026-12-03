@@ -340,6 +340,9 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                         BG_CHOICES.forEach { (id, key) ->
                             SettingChip(t[key], s.bgTheme == id) { vm.setBgTheme(id) }
                         }
+                        SettingChip("Aurora", s.bgTheme == "aurora") { vm.setBgTheme("aurora") }
+                        SettingChip(tx(s.lang, "Estrellas", "Stars"), s.bgTheme == "stars") { vm.setBgTheme("stars") }
+                        SettingChip(tx(s.lang, "Brasas", "Embers"), s.bgTheme == "embers") { vm.setBgTheme("embers") }
                         SettingChip(
                             if (s.customBgUri != null) t["bgChangePhoto"] else t["bgPickPhoto"],
                             s.bgTheme == "custom" && s.customBgUri != null,

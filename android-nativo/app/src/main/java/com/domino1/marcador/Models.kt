@@ -8,7 +8,7 @@ val PLAYER_COLORS = listOf(
     "#0EA5E9", "#6366F1", "#84CC16", "#EAB308", "#DC2626", "#DB2777", "#7C3AED", "#0891B2",
 )
 
-val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "custom")
+val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "aurora", "stars", "embers", "custom")
 
 data class QuickButton(val id: String, val name: String, val points: Int)
 
