@@ -530,12 +530,14 @@ fun SloshBg() {
                         val tg = pm.getTangent(dd)
                         val nx = -tg.y; val ny = tg.x
                         val along = dd / len
-                        val wob = 1f + 0.14f * sin(along * 16f - s.t * 12f + shift) + 0.07f * sin(along * 37f - s.t * 19f + shift * 2f)
+                        val wob = 1f + 0.30f * sin(along * 10f - s.t * 6f + shift) + 0.16f * sin(along * 23f - s.t * 11f + shift * 2f) + 0.06f * sin(along * 41f - s.t * 19f + shift)
+                        // el chorro serpentea: ondas laterales que bajan y crecen hacia abajo
+                        val lat = (sin(along * 7f - s.t * 4.2f + shift * 0.6f) + 0.45f * sin(along * 13f - s.t * 7.5f + shift)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (2.5f + 6f * wI) * u * dirv * -1f
                         var wd = (4f + 20f * wI) * u * wf * wob * (1f - 0.38f * along)
                         if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
                         if (uu < 0.05f) wd *= 0.55f + 9f * uu
-                        lp.add(Offset(pp.x + nx * wd / 2f + dx * u, pp.y + ny * wd / 2f))
-                        rp.add(Offset(pp.x - nx * wd / 2f + dx * u, pp.y - ny * wd / 2f))
+                        lp.add(Offset(pp.x + lat + nx * wd / 2f + dx * u, pp.y + ny * wd / 2f))
+                        rp.add(Offset(pp.x + lat - nx * wd / 2f + dx * u, pp.y - ny * wd / 2f))
                     }
                     val poly = Path()
                     poly.moveTo(lp[0].x, lp[0].y)
@@ -551,8 +553,8 @@ fun SloshBg() {
                 ribbon(0.07f, 4.0f, Color(0xFFFFFFFF).copy(alpha = 0.75f), -2.2f * dirv)
                 // gotas que se despegan del chorro
                 val ph = (s.t * 1.7f) % 1f
-                for (q in 0 until 3) {
-                    val tq = ((ph + q / 3f) % 1f)
+                for (q in 0 until 5) {
+                    val tq = ((ph + q / 5f) % 1f)
                     val dd = d0 + (d1 - d0) * (0.25f + 0.7f * tq)
                     val pp = pm.getPosition(dd)
                     drawCircle(Color(0xFFC77A2B).copy(alpha = 0.9f * (1f - tq) * wI), (1.6f + 1.8f * wI) * u, Offset(pp.x + dirv * (4f + 10f * tq) * u, pp.y))
