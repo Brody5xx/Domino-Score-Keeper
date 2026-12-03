@@ -265,7 +265,7 @@ fun SloshBg() {
                             val o = i * 6
                             if (s.d[o + 4] <= 0f) {
                                 s.d[o] = (if (side == 1) 0.978f else 0.044f) + dv * 0.005f
-                                s.d[o + 1] = 0.40f + Random.nextFloat() * 0.38f
+                                s.d[o + 1] = 0.40f + Random.nextFloat() * 0.42f
                                 s.d[o + 2] = dv * (0.01f + Random.nextFloat() * 0.07f)
                                 s.d[o + 3] = 0.02f + Random.nextFloat() * 0.12f
                                 s.d[o + 4] = 0.9f
@@ -287,7 +287,7 @@ fun SloshBg() {
                                     val o = i * 6
                                     if (s.d[o + 4] <= 0f) {
                                         s.d[o] = (if (side == 1) 0.978f else 0.044f) + (Random.nextFloat() - 0.5f) * 0.02f
-                                        s.d[o + 1] = 0.80f
+                                        s.d[o + 1] = 0.826f
                                         s.d[o + 2] = (Random.nextFloat() - 0.5f) * 0.30f
                                         s.d[o + 3] = -(0.10f + Random.nextFloat() * 0.40f)
                                         s.d[o + 4] = 1f
@@ -312,7 +312,7 @@ fun SloshBg() {
                         s.d[o] += s.d[o + 2] * dt
                         s.d[o + 1] += s.d[o + 3] * dt
                         s.d[o + 4] -= dt * 1.4f
-                        if (s.d[o + 1] > 0.815f) s.d[o + 4] = 0f
+                        if (s.d[o + 1] > 0.845f) s.d[o + 4] = 0f
                     }
                 }
                 tick++
@@ -471,7 +471,7 @@ fun SloshBg() {
                 val path = Path().apply {
                     moveTo(px(xin + dirv * 0.013f), py(yb - 0.029f * dm.coerceAtLeast(0.3f)))
                     cubicTo(px(xin + dirv * 0.030f), py(yb - 0.034f * dm.coerceAtLeast(0.3f)), px(xo + dirv * 0.002f), py(0.330f), px(xo), py(0.375f))
-                    cubicTo(px(xo), py(0.50f), px(xo + sw * 0.5f), py(0.65f), px(xo + sw), py(0.80f))
+                    cubicTo(px(xo), py(0.52f), px(xo + sw * 0.5f), py(0.68f), px(xo + sw), py(0.832f))
                 }
                 val pm = PathMeasure()
                 pm.setPath(path, false)
@@ -481,7 +481,7 @@ fun SloshBg() {
                 val wI = s.inten[side].coerceAtLeast(0.2f)
                 // pelicula mojada sobre la pared exterior del vidrio
                 val filmX0 = if (side == 1) xo - 0.016f else xo - 0.012f
-                val fy1 = 0.34f + 0.46f * s.head[side]
+                val fy1 = 0.34f + 0.49f * s.head[side]
                 val inner = filmX0 + (if (side == 1) 0.002f else 0.030f)
                 val outer = filmX0 + (if (side == 1) 0.030f else 0.002f)
                 val film = Path().apply {
@@ -534,7 +534,10 @@ fun SloshBg() {
                         // el chorro serpentea: ondas laterales que bajan y crecen hacia abajo
                         val lat = (sin(along * 4.5f - s.t * 4f + shift * 0.5f) + 0.4f * sin(along * 9f - s.t * 6.5f + shift)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (5f + 10f * wI) * u * dirv * -1f
                         var wd = (9f + 28f * wI) * u * wf * wob * (1f - 0.12f * along)
-                        if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
+                        if (s.head[side] >= 0.999f && s.tail[side] <= 0.001f) {
+                            val fl = ((along - 0.90f) / 0.10f).coerceIn(0f, 1f)
+                            wd *= 1f + 1.4f * fl * fl
+                        } else if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
                         if (uu < 0.05f) wd *= 0.55f + 9f * uu
                         lp.add(Offset(pp.x + lat + nx * wd / 2f + dx * u, pp.y + ny * wd / 2f))
                         rp.add(Offset(pp.x + lat - nx * wd / 2f + dx * u, pp.y - ny * wd / 2f))
@@ -582,12 +585,32 @@ fun SloshBg() {
                     drawCircle(Color(0xFFFFE2B0).copy(alpha = 0.6f * a), r * 0.35f, Offset(c.x - r * 0.3f, c.y - r * 0.3f))
                 }
             }
+            // pie del chorro: el liquido se abre en un charco que brilla donde cae
+            for (side in 0..1) {
+                if (s.head[side] >= 1f && s.inten[side] > 0.1f) {
+                    val dirv = if (side == 1) 1f else -1f
+                    val fx0 = (if (side == 1) 0.978f else 0.044f) + s.sway * dirv
+                    val cxf = px(fx0); val cyf = py(0.834f)
+                    val ww = (0.075f + 0.03f * s.inten[side]) * bw * sc
+                    val hh = (0.006f + 0.004f * s.inten[side]) * bh * sc
+                    drawOval(androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(Color(0xFFC06E1F).copy(alpha = 0.9f), Color(0xFF8A430F).copy(alpha = 0.5f), Color.Transparent),
+                        center = Offset(cxf, cyf), radius = ww / 2f),
+                        topLeft = Offset(cxf - ww / 2f, cyf - hh), size = androidx.compose.ui.geometry.Size(ww, hh * 2f))
+                    drawOval(Color(0xFFFFE9C2).copy(alpha = 0.55f), topLeft = Offset(cxf - ww * 0.14f - dirv * ww * 0.05f, cyf - hh * 0.5f), size = androidx.compose.ui.geometry.Size(ww * 0.22f, hh * 0.5f))
+                    for (q in 0 until 2) {
+                        val rp = (s.t * 1.1f + q * 0.5f) % 1f
+                        val rw = ww * (0.3f + 0.7f * rp)
+                        drawOval(Color(0xFFFFE2B0).copy(alpha = 0.45f * (1f - rp)), topLeft = Offset(cxf - rw / 2f, cyf - hh * (0.3f + 0.7f * rp)), size = androidx.compose.ui.geometry.Size(rw, hh * 2f * (0.3f + 0.7f * rp)), style = Stroke(width = 1.3f * u))
+                    }
+                }
+            }
             // corona de salpicadura donde el chorro golpea la mesa
             for (side in 0..1) {
                 if (s.head[side] >= 1f && s.inten[side] > 0.1f) {
                     val dirv = if (side == 1) 1f else -1f
                     val cx0 = px((if (side == 1) 0.978f else 0.044f) + s.sway * dirv)
-                    val cy0 = py(0.806f)
+                    val cy0 = py(0.830f)
                     for (q in 0 until 7) {
                         val ph3 = (s.t * 2.2f + q * 0.143f) % 1f
                         val ang = (q - 3) / 3f
@@ -603,7 +626,7 @@ fun SloshBg() {
             if (s.puddle > 0.01f) {
                 val pd = s.puddle.coerceAtMost(1f)
                 val cxp = px(s.pcx)
-                val cyp = py(0.808f)
+                val cyp = py(0.836f)
                 val wp = (0.45f + 0.55f * pd) * bw * sc
                 val hp = (0.010f + 0.016f * pd) * bh * sc
                 drawOval(
