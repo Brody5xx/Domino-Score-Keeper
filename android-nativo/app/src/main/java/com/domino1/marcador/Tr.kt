@@ -2,6 +2,20 @@ package com.domino1.marcador
 
 /** Traducciones (portugues, frances, italiano) de los textos nuevos. La clave es el texto en espanol. */
 val TR: Map<String, Array<String>> = mapOf(
+    "Sonido de fichas" to arrayOf("Som das peças", "Son des dominos", "Suono delle tessere"),
+    "Sí" to arrayOf("Sim", "Oui", "Sì"),
+    "No" to arrayOf("Não", "Non", "No"),
+    "¡Remontada!" to arrayOf("Virada!", "Quelle remontée !", "Che rimonta!"),
+    "¡Faltan {n}!" to arrayOf("Faltam {n}!", "Plus que {n} !", "Mancano {n}!"),
+    "¡Empate!" to arrayOf("Empate!", "Égalité !", "Pareggio!"),
+    "¡Qué mano!" to arrayOf("Que mão!", "Quelle main !", "Che mano!"),
+    "Logros" to arrayOf("Conquistas", "Succès", "Traguardi"),
+    "Primera victoria" to arrayOf("Primeira vitória", "Première victoire", "Prima vittoria"),
+    "Racha de 3" to arrayOf("Sequência de 3", "Série de 3", "Serie di 3"),
+    "Mano de 50" to arrayOf("Mão de 50", "Main de 50", "Mano da 50"),
+    "Victoria rápida" to arrayOf("Vitória rápida", "Victoire rapide", "Vittoria rapida"),
+    "10 partidas" to arrayOf("10 partidas", "10 parties", "10 partite"),
+    "50 partidas" to arrayOf("50 partidas", "50 parties", "50 partite"),
     "Mesa" to arrayOf("Mesa", "Table", "Tavolo"),
     "Jugadores guardados" to arrayOf("Jogadores salvos", "Joueurs enregistrés", "Giocatori salvati"),
     "Los nombres que escribas se guardan aquí para usarlos otra vez." to arrayOf("Os nomes que você escrever são salvos aqui para usar de novo.", "Les noms que tu écris sont enregistrés ici pour les réutiliser.", "I nomi che scrivi vengono salvati qui per riutilizzarli."),

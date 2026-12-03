@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
@@ -357,6 +358,36 @@ private fun StatsTab(s: GameState, t: Str, onReset: () -> Unit) {
                 }
             }
         }
+        Panel(L(lang, "Logros", "Achievements")) {
+            val wins = st.teams.sumOf { it.wins }
+            val streak = st.teams.maxOfOrNull { it.bestStreak } ?: 0
+            val list = listOf(
+                Triple("🏆", L(lang, "Primera victoria", "First win"), wins >= 1),
+                Triple("🔥", L(lang, "Racha de 3", "3-win streak"), streak >= 3),
+                Triple("💥", L(lang, "Mano de 50", "50-point hand"), (st.bestHand?.value ?: 0) >= 50),
+                Triple("⚡", L(lang, "Victoria rápida", "Quick win"), (st.fastest?.value ?: 99) <= 5),
+                Triple("🎲", L(lang, "10 partidas", "10 games"), st.games >= 10),
+                Triple("🌟", L(lang, "50 partidas", "50 games"), st.games >= 50),
+            )
+            list.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (icon, name, ok) ->
+                        val sc by animateFloatAsState(if (ok) 1f else 0.96f, tween(600), label = "ach")
+                        Row(
+                            Modifier.weight(1f).graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(12.dp))
+                                .background(if (ok) C.primary.copy(alpha = 0.16f) else C.surface)
+                                .border(1.dp, if (ok) C.primary else C.border, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(if (ok) icon else "🔒", fontSize = 18.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(name, color = if (ok) C.fg else C.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
         Panel(L(lang, "Récords", "Records")) {
             st.bestHand?.let { RecordRow(Fi.Star, L(lang, "Mejor mano", "Best hand"), "+${it.value}  ·  ${it.who}  ·  ${fmt.format(Date(it.date))}") }
             st.biggestMargin?.let { RecordRow(Fi.Trophy, L(lang, "Mayor diferencia", "Biggest margin"), "${it.value}  ·  ${it.who}") }
@@ -530,4 +561,32 @@ fun shareStatsImage(ctx: android.content.Context, st: StatsResult, lang: String)
         }
         ctx.startActivity(android.content.Intent.createChooser(i, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Throwable) {}
+}
+
+@Composable
+fun FallingDominoes(modifier: Modifier = Modifier) {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, tween(4200, easing = LinearEasing)) }
+    val seeds = remember { List(14) { floatArrayOf(Math.random().toFloat(), Math.random().toFloat(), Math.random().toFloat(), Math.random().toFloat()) } }
+    Canvas(modifier.fillMaxSize()) {
+        val t = p.value
+        seeds.forEachIndexed { i, sd ->
+            val delay = sd[0] * 0.4f
+            val tt = ((t - delay) / (1f - delay)).coerceIn(0f, 1f)
+            if (tt <= 0f) return@forEachIndexed
+            val w = 38f + sd[2] * 22f
+            val h = w * 2f
+            val x = sd[1] * size.width
+            val y = -h + tt * (size.height + h * 2) * (0.75f + sd[3] * 0.4f)
+            val alpha = if (tt > 0.85f) (1f - tt) / 0.15f else 1f
+            rotate(degrees = tt * 360f * (if (i % 2 == 0) 1 else -1) * (0.5f + sd[3]), pivot = Offset(x, y)) {
+                drawRoundRect(Color(0xFFF5F0E1).copy(alpha = alpha), Offset(x - w / 2, y - h / 2), Size(w, h), CornerRadius(w * 0.18f))
+                drawLine(Color(0xFF2B2418).copy(alpha = alpha), Offset(x - w * 0.38f, y), Offset(x + w * 0.38f, y), strokeWidth = 3f)
+                val pr = w * 0.07f
+                val a = 1 + (i % 3) * 2
+                for (k in 0 until a.coerceAtMost(3)) drawCircle(Color.Black.copy(alpha = alpha), pr, Offset(x - w * 0.18f + k * w * 0.18f, y - h * 0.25f))
+                for (k in 0 until (1 + (i + 1) % 3).coerceAtMost(3)) drawCircle(Color.Black.copy(alpha = alpha), pr, Offset(x - w * 0.18f + k * w * 0.18f, y + h * 0.25f))
+            }
+        }
+    }
 }

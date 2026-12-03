@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.width
@@ -201,6 +203,37 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             recordPts = null
         }
         prevSize = s.entries.size
+    }
+    var comment by remember { mutableStateOf<String?>(null) }
+    var prevCommentSize by remember { mutableStateOf(s.entries.size) }
+    LaunchedEffect(s.entries.size) {
+        val e = s.entries.lastOrNull()
+        if (s.entries.size > prevCommentSize && e != null && !e.deleted && tutStep == null && recordPts == null) {
+            val before = computeTotals(s.entries.dropLast(1))
+            val after = computeTotals(s.entries)
+            val me = e.playerId
+            val b = before[me] ?: 0
+            val a = after[me] ?: 0
+            val others = (if (s.mesas > 0) s.players.drop(s.players.indexOfFirst { it.id == me } / 2 * 2).take(2) else s.players).filter { it.id != me }
+            val bestOther = others.maxOfOrNull { after[it.id] ?: 0 } ?: 0
+            val bestOtherBefore = others.maxOfOrNull { before[it.id] ?: 0 } ?: 0
+            val remBefore = s.target - b
+            val remAfter = s.target - a
+            val msg = when {
+                a >= s.target -> null
+                bestOtherBefore - b >= 50 && a > bestOther -> tx(s.lang, "¡Remontada!", "What a comeback!")
+                remAfter in 1..20 && remBefore > 20 -> tx(s.lang, "¡Faltan {n}!", "{n} to go!").replace("{n}", remAfter.toString())
+                a > 0 && a == bestOther && b != bestOtherBefore -> tx(s.lang, "¡Empate!", "All tied!")
+                e.points >= 40 -> tx(s.lang, "¡Qué mano!", "Great hand!")
+                else -> null
+            }
+            if (msg != null) {
+                comment = msg
+                kotlinx.coroutines.delay(2600)
+                comment = null
+            }
+        }
+        prevCommentSize = s.entries.size
     }
     val listState = rememberLazyListState()
     var glowMesa by remember { mutableStateOf(-1) }
@@ -397,6 +430,15 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             target = s.target,
             entries = list.map { it.index to it.value }.let { l -> l.mapIndexed { n, pair -> (n + 1) to pair.second } },
             glow = p.id in glow,
+            leading = run {
+                val mine = totals[p.id] ?: 0
+                val group = if (s.mesas > 0) {
+                    val i = s.players.indexOfFirst { it.id == p.id } / 2
+                    s.players.drop(i * 2).take(2)
+                } else s.players
+                val others = group.filter { it.id != p.id }.map { totals[it.id] ?: 0 }
+                mine > 0 && others.isNotEmpty() && others.all { mine > it } && mine < s.target
+            },
             t = t,
             modifier = modifier,
             turnLabel = turnLabelFor(p.id),
@@ -414,7 +456,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
         DominoBackground(s.bgTheme, s.customBgUri, s.bgFit)
-        if (confetti && tutStep == null) Box(Modifier.fillMaxSize().zIndex(6f)) { Confetti() }
+        if (confetti && tutStep == null) Box(Modifier.fillMaxSize().zIndex(6f)) { FallingDominoes(); Confetti() }
         androidx.compose.animation.AnimatedVisibility(
             visible = recordPts != null && tutStep == null,
             enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
@@ -429,6 +471,16 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 Spacer(Modifier.width(8.dp))
                 Text((if (s.lang == "en" || s.lang == "fr") "New record! Best hand +" else "¡Nuevo récord! Mejor mano +") + (recordPts ?: 0), color = Color(0xFFFBBF24), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = comment != null && recordPts == null && tutStep == null,
+            enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.5f)) + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 8.dp).zIndex(7f),
+        ) {
+            Box(
+                Modifier.clip(RoundedCornerShape(20.dp)).background(C.card).border(1.5.dp, C.primary, RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
+            ) { Text(comment ?: "", color = C.primary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = (assistant.failed || assistant.thinking || assistant.commandMode || assistant.reply.isNotBlank()) && assistant.active.or(assistant.failed) && tutStep == null,
@@ -995,6 +1047,7 @@ private fun PlayerCard(
     target: Int,
     entries: List<Pair<Int, ScoreEntry>>,
     glow: Boolean,
+    leading: Boolean,
     t: Str,
     modifier: Modifier,
     turnLabel: String?,
@@ -1008,10 +1061,12 @@ private fun PlayerCard(
     val color = parseColor(player.color)
     val won = total >= target
     val shape = RoundedCornerShape(20.dp)
+    val leadPulse = rememberInfiniteTransition(label = "lead")
+    val leadA by leadPulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "leadA")
     Column(
         modifier.clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), Color(0xB3000000))))
-            .border(1.5.dp, color.copy(alpha = 0.85f), shape),
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = if (leading) 0.30f else 0.22f), Color(0xB3000000))))
+            .border(if (leading) 2.5.dp else 1.5.dp, color.copy(alpha = if (leading) leadA else 0.85f), shape),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth().background(color.copy(alpha = 0.12f)).hClickable(onClick = onRename), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1021,6 +1076,7 @@ private fun PlayerCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
             if (glow) PulseDot(color)
+            if (leading) Text("👑", fontSize = 14.sp)
             Text(
                 name, color = color, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
@@ -1066,13 +1122,41 @@ private fun PlayerCard(
             if (won) t.victory else t.remaining(maxOf(0, target - total)),
             color = C.muted, fontSize = 15.sp,
         )
-        Box(
-            Modifier.padding(top = 10.dp, bottom = 14.dp).size(52.dp)
-                .then(if (player.id == "p1") Modifier.tutTag("addCasa") else Modifier)
-                .clip(CircleShape)
-                .border(2.dp, color, CircleShape).hClickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Fi.Plus, null, tint = color, modifier = Modifier.size(26.dp)) }
+        val spark = remember { androidx.compose.animation.core.Animatable(1f) }
+        var prevTotal by remember { mutableStateOf(total) }
+        LaunchedEffect(total) {
+            if (total - prevTotal >= 25) {
+                spark.snapTo(0f)
+                spark.animateTo(1f, tween(750))
+            }
+            prevTotal = total
+        }
+        Box(Modifier.padding(top = 10.dp, bottom = 14.dp).size(52.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (player.id == "p1") Modifier.tutTag("addCasa") else Modifier)
+                    .clip(CircleShape)
+                    .border(2.dp, color, CircleShape).hClickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Fi.Plus, null, tint = color, modifier = Modifier.size(26.dp)) }
+            if (spark.value < 1f) {
+                androidx.compose.foundation.Canvas(Modifier.requiredSize(120.dp)) {
+                    val p = spark.value
+                    val c = center
+                    for (i in 0 until 14) {
+                        val a = (i / 14f) * 6.2831855f + (i % 2) * 0.2f
+                        val r0 = size.minDimension * (0.22f + 0.3f * p)
+                        val r1 = r0 + size.minDimension * (0.10f + 0.06f * (i % 3)) * (1f - p)
+                        drawLine(
+                            (if (i % 3 == 0) Color(0xFFFBBF24) else color).copy(alpha = 1f - p),
+                            Offset(c.x + kotlin.math.cos(a) * r0, c.y + kotlin.math.sin(a) * r0),
+                            Offset(c.x + kotlin.math.cos(a) * r1, c.y + kotlin.math.sin(a) * r1),
+                            strokeWidth = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+        }
 
         if (entries.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x55000000)).padding(horizontal = 8.dp)) {

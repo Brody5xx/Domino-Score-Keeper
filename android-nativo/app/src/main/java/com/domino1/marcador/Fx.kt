@@ -50,6 +50,7 @@ fun Modifier.hClickable(enabled: Boolean = true, bounce: Boolean = false, onClic
         scaleY = sc
     }.clickable(interactionSource = src, indication = LocalIndication.current, enabled = enabled) {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        if (tapSoundOn) TileSound.clack()
         onClick()
     }
 }
@@ -312,5 +313,46 @@ fun Modifier.scrollbar(state: androidx.compose.foundation.lazy.LazyListState): M
                 )
             }
         }
+    }
+}
+
+@Volatile var tapSoundOn: Boolean = true
+
+/** Sonido corto de ficha de domino al tocar botones. */
+object TileSound {
+    private const val RATE = 22050
+    private val data: ShortArray by lazy {
+        val n = RATE * 85 / 1000
+        val rnd = java.util.Random(11)
+        ShortArray(n) { k ->
+            val t = k.toDouble() / RATE
+            val body = Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 55) + 0.6 * Math.sin(2 * Math.PI * 410 * t) * Math.exp(-t * 90)
+            val click = (rnd.nextDouble() * 2 - 1) * Math.exp(-t * 420)
+            ((body * 0.5 + click * 0.7) * Short.MAX_VALUE * 0.6).toInt().coerceIn(-32767, 32767).toShort()
+        }
+    }
+    private var last: android.media.AudioTrack? = null
+
+    fun clack() {
+        try {
+            last?.release()
+            val tr = android.media.AudioTrack.Builder()
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                .setAudioFormat(
+                    android.media.AudioFormat.Builder().setSampleRate(RATE)
+                        .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build(),
+                )
+                .setBufferSizeInBytes(data.size * 2)
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .build()
+            tr.write(data, 0, data.size)
+            tr.play()
+            last = tr
+        } catch (_: Throwable) {}
     }
 }

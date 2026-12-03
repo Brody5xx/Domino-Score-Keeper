@@ -265,6 +265,8 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
         s.copy(customSounds = s.customSounds - cs, teamSounds = s.teamSounds.filterValues { it != spec })
     }
 
+    fun setTapSound(on: Boolean) = update { s -> s.copy(tapSound = on) }
+
     fun setSound(on: Boolean) = update { s -> s.copy(soundOn = on) }
 
     fun addSavedPlayers(names: List<String>) = update { s ->

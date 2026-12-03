@@ -385,6 +385,12 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     Row {
                     }
                 }
+                Section(tx(s.lang, "Sonido de fichas", "Tile sound")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingChip(tx(s.lang, "Sí", "On"), s.tapSound) { vm.setTapSound(true) }
+                        SettingChip(tx(s.lang, "No", "Off"), !s.tapSound) { vm.setTapSound(false) }
+                    }
+                }
                 Section(tx(s.lang, "Asistente", "Assistant")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                         SettingChip(tx(s.lang, "IA activada", "AI on"), s.aiOn) { vm.setAi(true) }
