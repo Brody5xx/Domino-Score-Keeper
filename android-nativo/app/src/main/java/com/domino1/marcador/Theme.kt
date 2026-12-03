@@ -88,10 +88,10 @@ private val PIPS: Map<Int, List<Pair<Float, Float>>> = mapOf(
 
 /** Fondo: fichas de domino muy suaves (varios estilos) o la foto del usuario. */
 @Composable
-fun DominoBackground(theme: String, photoPath: String?, modifier: Modifier = Modifier.fillMaxSize()) {
+fun DominoBackground(theme: String, photoPath: String?, fit: String = "fill", modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier = modifier) {
         if (theme == "custom" && photoPath != null && photoPath.endsWith(".mp4") && java.io.File(photoPath).exists()) {
-            VideoBg(photoPath)
+            VideoBg(photoPath, fit)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
             return@Box
         }
@@ -110,7 +110,7 @@ fun DominoBackground(theme: String, photoPath: String?, modifier: Modifier = Mod
             if (b != null) {
                 Image(
                     bitmap = b.asImageBitmap(), contentDescription = null,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                    contentScale = if (fit == "fit") ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
                 return@Box
@@ -154,7 +154,11 @@ fun DominoBackground(theme: String, photoPath: String?, modifier: Modifier = Mod
 
 /** Video de fondo: se repite, sin sonido, recortado para llenar la pantalla (cualquier tamano). */
 @Composable
-private fun VideoBg(path: String) {
+private fun VideoBg(path: String, fit: String) {
+    val mode = androidx.compose.runtime.remember(path) { arrayOf(fit) }
+    val recrop = androidx.compose.runtime.remember(path) { arrayOfNulls<() -> Unit>(1) }
+    mode[0] = fit
+    androidx.compose.runtime.SideEffect { recrop[0]?.invoke() }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val holder = androidx.compose.runtime.remember(path) { arrayOfNulls<android.media.MediaPlayer>(1) }
     val vsize = androidx.compose.runtime.remember(path) { intArrayOf(0, 0) }
@@ -181,11 +185,16 @@ private fun VideoBg(path: String) {
                 val w = tv.width.toFloat(); val h = tv.height.toFloat()
                 val vw = vsize[0].toFloat(); val vh = vsize[1].toFloat()
                 if (w <= 0f || h <= 0f || vw <= 0f || vh <= 0f) return
-                val sc = maxOf(w / vw, h / vh)
+                val rot = mode[0] == "rotate"
+                val dw = if (rot) vh else vw
+                val dh = if (rot) vw else vh
+                val sc = if (mode[0] == "fit") minOf(w / dw, h / dh) else maxOf(w / dw, h / dh)
                 val m = android.graphics.Matrix()
                 m.setScale(vw * sc / w, vh * sc / h, w / 2f, h / 2f)
+                if (rot) m.postRotate(90f, w / 2f, h / 2f)
                 tv.setTransform(m)
             }
+            recrop[0] = { crop() }
             tv.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                     try {

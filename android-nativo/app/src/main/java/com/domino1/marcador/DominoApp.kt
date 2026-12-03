@@ -122,7 +122,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     var tutStep by remember { mutableStateOf<Int?>(null) }
     val tournamentOn = ts.active && tutStep == null
     val demo = remember(real.lang) { tutorialDemoState(real.lang) }
-    val s = if (tutStep != null) demo.copy(lang = real.lang, bgTheme = real.bgTheme, customBgUri = real.customBgUri, textSize = real.textSize) else real
+    val s = if (tutStep != null) demo.copy(lang = real.lang, bgTheme = real.bgTheme, customBgUri = real.customBgUri, bgFit = real.bgFit, textSize = real.textSize) else real
     val t = remember(s.lang) { strings(s.lang) }
     val totals = remember(s.entries) { computeTotals(s.entries) }
     val glow = remember(s.players, s.entries, s.mesas) { lastWinners(s) }
@@ -190,7 +190,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     }
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
-        DominoBackground(s.bgTheme, s.customBgUri)
+        DominoBackground(s.bgTheme, s.customBgUri, s.bgFit)
         androidx.compose.animation.AnimatedVisibility(
             visible = undoSnap != null && tutStep == null,
             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),

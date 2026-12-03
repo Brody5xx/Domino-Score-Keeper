@@ -301,6 +301,15 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                             SettingChip(t["bgRemovePhoto"], false) { vm.setCustomBg(null) }
                         }
                     }
+                    if (s.customBgUri != null && s.bgTheme == "custom") {
+                        Spacer(Modifier.height(10.dp))
+                        val isVid = s.customBgUri.endsWith(".mp4")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SettingChip(t["bgFitFill"], s.bgFit == "fill") { vm.setBgFit("fill") }
+                            SettingChip(t["bgFitFit"], s.bgFit == "fit") { vm.setBgFit("fit") }
+                            if (isVid) SettingChip(t["bgFitRotate"], s.bgFit == "rotate") { vm.setBgFit("rotate") }
+                        }
+                    }
                 }
                 Section(t["playerCountTitle"]) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

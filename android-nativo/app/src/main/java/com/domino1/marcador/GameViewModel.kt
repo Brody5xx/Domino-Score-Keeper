@@ -175,6 +175,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBgTheme(theme: String) = update { s -> if (theme in BG_THEMES) s.copy(bgTheme = theme) else s }
 
+    fun setBgFit(fit: String) = update { s -> s.copy(bgFit = fit) }
+
     fun setCustomBg(path: String?) = update { s ->
         s.copy(customBgUri = path, bgTheme = if (path != null) "custom" else if (s.bgTheme == "custom") "scatter" else s.bgTheme)
     }
