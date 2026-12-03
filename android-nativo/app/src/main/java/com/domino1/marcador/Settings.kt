@@ -343,8 +343,15 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                 }
                 Section(tx(s.lang, "Voz", "Voice")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettingChip(tx(s.lang, "Decir el marcador", "Announce score"), s.voiceOn) { vm.setVoice(true); Voice.speak(tx(s.lang, "Voz activada", "Voice on"), s.lang) }
-                        SettingChip(tx(s.lang, "Sin voz", "No voice"), !s.voiceOn) { vm.setVoice(false) }
+                        SettingChip(tx(s.lang, "Automático al anotar", "Automatic when scoring"), s.voiceOn) { vm.setVoice(true); Voice.speak(tx(s.lang, "Voz automática", "Automatic voice"), s.lang) }
+                        SettingChip(tx(s.lang, "Solo con el botón", "Button only"), !s.voiceOn) { vm.setVoice(false) }
+                    }
+                    Text(
+                        if (s.voiceOn) tx(s.lang, "La app dice el marcador cada vez que anotas. El botón del altavoz también funciona.", "The app says the score every time you score. The speaker button also works.")
+                        else tx(s.lang, "La app solo habla cuando tocas el botón del altavoz de arriba.", "The app only speaks when you tap the speaker button at the top."),
+                        color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
+                    Row {
                     }
                 }
                 Section(tx(s.lang, "Cronómetro de partida", "Game timer")) {
