@@ -180,6 +180,7 @@ class VoiceAssistant(
     private val ctx: Context,
     private val getLang: () -> String,
     private val getWake: () -> String,
+    private val getBias: () -> List<String> = { emptyList() },
     /** Recibe lo que se dijo despues de la palabra clave. Devuelve (respuesta, seguir escuchando comando). */
     private val onCommand: (String, (String, Boolean) -> Unit) -> Unit,
 ) {
@@ -281,7 +282,17 @@ class VoiceAssistant(
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag())
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 6)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, langTag())
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            // mas paciencia al hablar: no corta cuando haces una pausa corta
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, if (commandMode) 1800L else 1300L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, if (commandMode) 1500L else 1100L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 6000L)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val bias = (listOf(getWake()) + getBias()).filter { it.isNotBlank() }.distinct().take(40)
+                putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(bias))
+            }
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         }
         try { r.startListening(i) } catch (_: Throwable) { schedule(1000) }

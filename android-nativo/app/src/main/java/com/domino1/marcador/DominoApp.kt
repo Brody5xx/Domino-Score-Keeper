@@ -229,7 +229,11 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     var pendingPts by remember { mutableStateOf(0) }
     var pendingQuick by remember { mutableStateOf<QuickButton?>(null) }
     val assistant = remember {
-        VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }) { text, done ->
+        VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }, {
+            val st = sNow
+            val tt = strings(st.lang)
+            st.players.flatMap { listOf(translatePlayerName(it.name, tt)) + it.members } + st.quickButtons.map { it.name }
+        }) { text, done ->
             val cs = sNow
             val ct = strings(cs.lang)
             fun addFor(p: Player, pts: Int, qb: QuickButton? = null, who: String = ""): String {
