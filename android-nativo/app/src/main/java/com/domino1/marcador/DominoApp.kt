@@ -1073,6 +1073,7 @@ private fun PlayerCard(
         -1f, 1f,
         infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse), label = "bob",
     )
+    val spin by leadPulse.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
     val fall by leadPulse.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "fall")
     Column(
         modifier
@@ -1098,59 +1099,62 @@ private fun PlayerCard(
             }
             .clip(shape)
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), Color(0xB3000000))))
-            .border(if (leading) 2.dp else 1.5.dp, if (leading) glowColor.copy(alpha = 0.55f + 0.3f * leadA) else color.copy(alpha = 0.85f), shape)
+            .then(
+                if (leading) {
+                    val hot = if (C.pal.light) Color(0xFFFFB300) else Color.White
+                    val stops = (0..16).map { i ->
+                        val c = kotlin.math.cos(6.2831855f * (i / 16f - spin))
+                        val k = kotlin.math.max(0f, c).let { it * it * it * it }
+                        (i / 16f) to androidx.compose.ui.graphics.lerp(color.copy(alpha = 0.6f), hot, k)
+                    }
+                    Modifier.border(2.5.dp, androidx.compose.ui.graphics.Brush.sweepGradient(*stops.toTypedArray()), shape)
+                } else Modifier.border(1.5.dp, color.copy(alpha = 0.85f), shape),
+            )
             .drawWithContent {
-                if (liftF > 0.01f) {
-                    val lx = size.width / 2f
-                    val pulse = 0.75f + 0.25f * leadA
-                    val len = size.height * 0.62f
-                    val sway = kotlin.math.sin(fall * 6.2831855f * 2f) * size.width * 0.015f
-                    // Abanico ancho de luz que cubre todo el encabezado (borde curvo suave)
-                    drawCircle(
-                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                            0f to glowColor.copy(alpha = 0.34f * pulse * liftF),
-                            0.45f to glowColor.copy(alpha = 0.15f * pulse * liftF),
-                            1f to Color.Transparent,
-                            center = Offset(lx, 0f), radius = size.width * 0.95f,
-                        ),
-                        radius = size.width * 0.95f, center = Offset(lx, 0f),
-                    )
-                    // Cono suave: varias capas anchas y muy tenues dan bordes difuminados
-                    for (i in 0 until 7) {
-                        val half = size.width * (0.30f + i * 0.10f)
-                        val cone = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(lx - 5f, 0f); lineTo(lx + 5f, 0f)
-                            lineTo(lx + sway + half, len); lineTo(lx + sway - half, len); close()
-                        }
-                        drawPath(
-                            cone,
-                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(glowColor.copy(alpha = 0.065f * pulse * liftF), glowColor.copy(alpha = 0.02f * pulse * liftF), Color.Transparent),
-                                startY = 0f, endY = len,
-                            ),
-                        )
-                    }
-                    drawCircle(
-                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                            listOf(glowColor.copy(alpha = 0.45f * pulse * liftF), Color.Transparent), center = Offset(lx, 0f), radius = size.width * 0.13f,
-                        ),
-                        radius = size.width * 0.13f, center = Offset(lx, 0f),
-                    )
-                    // Particulas diminutas flotando dentro de la luz
-                    for (i in 0 until 26) {
-                        val u = (((i * 7919) % 1000) / 1000f - 0.5f) * 2f
-                        val sp = 0.35f + (i % 4) * 0.12f
-                        val py = (fall * sp * 2f + i * 0.0773f) % 1f
-                        val y = py * len
-                        val half = size.width * (0.18f + 0.45f * py)
-                        val x = lx + sway + u * half * 0.9f + kotlin.math.sin(fall * 6.2831855f * 3f + i) * 4f
-                        val a = (kotlin.math.sin(py * 3.1415927f) * (0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(fall * 6.2831855f * 4f + i * 1.7f))) * liftF).coerceIn(0f, 1f)
-                        drawCircle(Color.White.copy(alpha = 0.8f * a), radius = 0.9f + (i % 3) * 0.6f, center = Offset(x, y))
-                    }
-                }
                 drawContent()
                 if (liftF > 0.01f) {
                     val gold = Color(0xFFFFD54A)
+                    // Destello diagonal que cruza la tarjeta de vez en cuando
+                    val q = (fall * 3f) % 1f
+                    if (q < 0.45f) {
+                        val x0 = -size.width * 0.4f + (q / 0.45f) * size.width * 1.8f
+                        val bw = size.width * 0.28f
+                        val skew = size.height * 0.25f
+                        val band = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(x0, 0f); lineTo(x0 + bw, 0f); lineTo(x0 + bw - skew, size.height); lineTo(x0 - skew, size.height); close()
+                        }
+                        drawPath(
+                            band,
+                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(Color.Transparent, glowColor.copy(alpha = 0.20f * liftF), Color.Transparent),
+                                startX = x0 - skew, endX = x0 + bw,
+                            ),
+                        )
+                    }
+                    // Chispas que recorren el borde de la tarjeta
+                    val per = 2f * (size.width + size.height)
+                    fun edge(tp: Float): Offset {
+                        val d = ((tp % 1f) + 1f) % 1f * per
+                        return when {
+                            d < size.width -> Offset(d, 0f)
+                            d < size.width + size.height -> Offset(size.width, d - size.width)
+                            d < 2 * size.width + size.height -> Offset(size.width - (d - size.width - size.height), size.height)
+                            else -> Offset(0f, size.height - (d - 2 * size.width - size.height))
+                        }
+                    }
+                    for (k in 0 until 3) {
+                        val head = spin + k / 3f
+                        for (j in 0 until 7) {
+                            val pt = edge(head - j * 0.006f)
+                            val fa = (1f - j / 7f) * liftF
+                            drawCircle(gold.copy(alpha = 0.9f * fa), radius = (4.5f - j * 0.5f).coerceAtLeast(1f), center = pt)
+                        }
+                        val hp = edge(head)
+                        drawCircle(
+                            androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f * liftF), Color.Transparent), center = hp, radius = 22f),
+                            radius = 22f, center = hp,
+                        )
+                    }
                     for (i in 0 until 10) {
                         val sx = (((i * 7919) % 1000) / 1000f * 0.8f + 0.1f) + 0.02f * kotlin.math.sin((fall * 6.2831855f * 2) + i)
                         val p = (fall * (0.7f + (i % 3) * 0.2f) + i * 0.1f) % 1f
