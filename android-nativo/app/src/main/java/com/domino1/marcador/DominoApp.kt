@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1063,10 +1064,56 @@ private fun PlayerCard(
     val shape = RoundedCornerShape(20.dp)
     val leadPulse = rememberInfiniteTransition(label = "lead")
     val leadA by leadPulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "leadA")
+    val glowColor = if (C.pal.light) Color(0xFFFFC857) else Color.White
+    val liftF by androidx.compose.animation.core.animateFloatAsState(
+        if (leading) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 220f), label = "lift",
+    )
+    val twinkle by leadPulse.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "tw")
     Column(
-        modifier.clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = if (leading) 0.30f else 0.22f), Color(0xB3000000))))
-            .border(if (leading) 2.5.dp else 1.5.dp, color.copy(alpha = if (leading) leadA else 0.85f), shape),
+        modifier
+            .graphicsLayer {
+                translationY = -12f * density * liftF
+                scaleX = 1f + 0.035f * liftF
+                scaleY = 1f + 0.035f * liftF
+                shadowElevation = 26f * liftF
+                this.shape = shape
+                clip = false
+                ambientShadowColor = glowColor
+                spotShadowColor = glowColor
+            }
+            .drawBehind {
+                if (liftF > 0.01f) {
+                    drawCircle(
+                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(glowColor.copy(alpha = 0.55f * leadA * liftF), Color.Transparent),
+                            center = Offset(size.width / 2, size.height * 0.2f), radius = size.width * 0.95f,
+                        ),
+                        radius = size.width * 0.95f, center = Offset(size.width / 2, size.height * 0.2f),
+                    )
+                }
+            }
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (leading) glowColor.copy(alpha = 0.22f) else color.copy(alpha = 0.22f), Color(0xB3000000))))
+            .border(if (leading) 2.5.dp else 1.5.dp, if (leading) glowColor.copy(alpha = leadA) else color.copy(alpha = 0.85f), shape)
+            .drawWithContent {
+                drawContent()
+                if (liftF > 0.01f) {
+                    val gold = Color(0xFFFFD54A)
+                    for (i in 0 until 9) {
+                        val sx = ((i * 7919) % 1000) / 1000f
+                        val sy = ((i * 6007) % 1000) / 1000f
+                        val ph = (twinkle + i * 0.17f) % 1f
+                        val a = (kotlin.math.sin(ph * 6.2831855f) * 0.5f + 0.5f) * liftF
+                        val r = (5f + (i % 3) * 3f) * (0.5f + a)
+                        val c = Offset(sx * size.width, sy * size.height)
+                        val col = gold.copy(alpha = a)
+                        drawLine(col, Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(col, Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawCircle(Color.White.copy(alpha = a), radius = r * 0.25f, center = c)
+                    }
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.fillMaxWidth().background(color.copy(alpha = 0.12f)).hClickable(onClick = onRename), horizontalAlignment = Alignment.CenterHorizontally) {
