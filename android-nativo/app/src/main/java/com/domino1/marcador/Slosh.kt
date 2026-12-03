@@ -408,6 +408,28 @@ fun SloshBg() {
                     }
                 }
             }
+            // brillo de la superficie: linea fina de luz que sigue el liquido (menisco) y reflejo suave debajo
+            if (!Perf.low) clipPath(clip) {
+                val ns = 48
+                val top = Path(); val shine = Path()
+                for (q in 0..ns) {
+                    val fx = 0.115f + (0.96f - 0.115f) * q / ns
+                    val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
+                    val i0 = p.toInt().coerceAtMost(HN - 2)
+                    val f = p - i0
+                    val f2 = f * f * (3f - 2f * f)
+                    val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
+                    val hB = if (hI < 0f) {
+                        val c = -hI / 135f
+                        -380f * (if (c < 1f) Math.pow(c.toDouble(), 0.8).toFloat() else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
+                    } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
+                    val fy = 0.507f + (s.lvl + s.lost + hB) * u0 / bh
+                    val x = px(fx); val y = py(fy)
+                    if (q == 0) { top.moveTo(x, y); shine.moveTo(x, y + 2.5f * u) } else { top.lineTo(x, y); shine.lineTo(x, y + 2.5f * u) }
+                }
+                drawPath(top, Color(0xFFFFE6B8).copy(alpha = 0.30f), style = Stroke(width = 1.6f * u, cap = StrokeCap.Round))
+                drawPath(shine, Color(0xFFFFB45E).copy(alpha = 0.13f), style = Stroke(width = 7f * u, cap = StrokeCap.Round))
+            }
             // ---- rebose: el liquido sube sobre el labio, forma una cupula y cae por fuera del vaso ----
             for (side in 0..1) {
                 val dirv = if (side == 1) 1f else -1f
@@ -545,6 +567,23 @@ fun SloshBg() {
                     val a = s.d[o + 4].coerceIn(0f, 1f)
                     drawCircle(Color(0xFFB9661F).copy(alpha = 0.9f * a), r, c)
                     drawCircle(Color(0xFFFFE2B0).copy(alpha = 0.6f * a), r * 0.35f, Offset(c.x - r * 0.3f, c.y - r * 0.3f))
+                }
+            }
+            // corona de salpicadura donde el chorro golpea la mesa
+            for (side in 0..1) {
+                if (s.head[side] >= 1f && s.inten[side] > 0.1f) {
+                    val dirv = if (side == 1) 1f else -1f
+                    val cx0 = px((if (side == 1) 0.978f else 0.044f) + s.sway * dirv)
+                    val cy0 = py(0.806f)
+                    for (q in 0 until 7) {
+                        val ph3 = (s.t * 2.2f + q * 0.143f) % 1f
+                        val ang = (q - 3) / 3f
+                        val ex = cx0 + ang * (6f + 26f * ph3) * u
+                        val ey = cy0 - (14f * sin(ph3 * 3.14159f)) * u * s.inten[side]
+                        val al = (1f - ph3) * s.inten[side]
+                        drawCircle(Color(0xFFC77A2B).copy(alpha = 0.85f * al), (1.1f + 1.3f * (1f - ph3)) * u, Offset(ex, ey))
+                        drawCircle(Color(0xFFFFE9C2).copy(alpha = 0.6f * al), 0.5f * u, Offset(ex - 0.4f * u, ey - 0.4f * u))
+                    }
                 }
             }
             // charco en la mesa
