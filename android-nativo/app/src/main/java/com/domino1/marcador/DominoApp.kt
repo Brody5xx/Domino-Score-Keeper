@@ -135,6 +135,29 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             vm.clearUndo()
         }
     }
+    var confetti by remember { mutableStateOf(false) }
+    val winCount = s.players.count { (totals[it.id] ?: 0) >= s.target }
+    var prevWinCount by remember { mutableStateOf(winCount) }
+    LaunchedEffect(winCount) {
+        if (winCount > prevWinCount && tutStep == null) {
+            confetti = true
+            kotlinx.coroutines.delay(3800)
+            confetti = false
+        }
+        prevWinCount = winCount
+    }
+    var recordPts by remember { mutableStateOf<Int?>(null) }
+    var prevSize by remember { mutableStateOf(s.entries.size) }
+    LaunchedEffect(s.entries.size) {
+        recordPts = null
+        val e = s.entries.lastOrNull()
+        if (s.entries.size > prevSize && e != null && !e.deleted && tutStep == null && s.previousGames.isNotEmpty() && e.points > bestHandBefore(s)) {
+            recordPts = e.points
+            kotlinx.coroutines.delay(3200)
+            recordPts = null
+        }
+        prevSize = s.entries.size
+    }
     val listState = rememberLazyListState()
     var glowMesa by remember { mutableStateOf(-1) }
     var glowTick by remember { mutableStateOf(0) }
@@ -191,6 +214,22 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
 
     Box(Modifier.fillMaxSize().background(C.bg)) {
         DominoBackground(s.bgTheme, s.customBgUri, s.bgFit)
+        if (confetti && tutStep == null) Box(Modifier.fillMaxSize().zIndex(6f)) { Confetti() }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = recordPts != null && tutStep == null,
+            enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 8.dp).zIndex(7f),
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(20.dp)).background(C.card).border(1.5.dp, Color(0xFFFBBF24), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Fi.Star, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text((if (s.lang == "en" || s.lang == "fr") "New record! Best hand +" else "¡Nuevo récord! Mejor mano +") + (recordPts ?: 0), color = Color(0xFFFBBF24), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            }
+        }
         androidx.compose.animation.AnimatedVisibility(
             visible = undoSnap != null && tutStep == null,
             enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
@@ -1189,7 +1228,7 @@ private fun RenameDialog(
 }
 
 @Composable
-private fun ConfirmDialog(
+fun ConfirmDialog(
     title: String,
     message: String,
     confirmText: String,
@@ -1210,70 +1249,6 @@ private fun ConfirmDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(t.cancel, color = C.fg) } },
     )
 }
-
-@Composable
-private fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) {
-    var deleteId by remember { mutableStateOf<String?>(null) }
-    var clearAll by remember { mutableStateOf(false) }
-    val fmt = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        containerColor = C.card,
-        title = { Text(t.previousGamesTitle, color = C.fg, fontWeight = FontWeight.Bold) },
-        text = {
-            if (s.previousGames.isEmpty()) {
-                Text(t.previousGamesEmpty, color = C.muted)
-            } else {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    s.previousGames.forEach { g ->
-                        val totals = computeTotals(g.entries)
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.surface)
-                                .border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(12.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${t.gameTarget}: ${g.target}", color = C.muted, fontSize = 12.sp)
-                                }
-                                Box(Modifier.size(34.dp).hClickable { deleteId = g.id }, contentAlignment = Alignment.Center) {
-                                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            g.players.forEach { p ->
-                                val total = totals[p.id] ?: 0
-                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                                    Text(translatePlayerName(p.name, t), color = parseColor(p.color), fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("$total", color = if (total >= g.target) C.primary else C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(t.close, color = C.primary) } },
-        dismissButton = {
-            if (s.previousGames.isNotEmpty()) {
-                TextButton(onClick = { clearAll = true }) { Text(t.clearHistory, color = C.destructive) }
-            }
-        },
-    )
-    deleteId?.let { id ->
-        ConfirmDialog(t.deleteGame, t.confirmDeleteGame, t.deleteConfirm, t, { deleteId = null }) {
-            vm.deletePreviousGame(id)
-            deleteId = null
-        }
-    }
-    if (clearAll) {
-        ConfirmDialog(t.clearHistoryTitle, t.clearHistoryMsg, t.clearHistoryConfirm, t, { clearAll = false }) {
-            vm.clearPreviousGames()
-            clearAll = false
-        }
-    }
-}
-
 
 @Composable
 private fun Stepper(

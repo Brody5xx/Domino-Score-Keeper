@@ -153,7 +153,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         val saved = PreviousGame(newId(), System.currentTimeMillis(), mesaPlayers, mesaEntries, s.target, 1)
         s.copy(
             entries = s.entries.filter { it.playerId !in ids },
-            previousGames = (listOf(saved) + s.previousGames).take(10),
+            previousGames = (listOf(saved) + s.previousGames).take(200),
         )
     }
 
@@ -162,7 +162,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private fun doRestartAll() = update { s ->
         if (s.entries.isEmpty()) return@update s
         val saved = PreviousGame(newId(), System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas)
-        s.copy(entries = emptyList(), previousGames = (listOf(saved) + s.previousGames).take(10))
+        s.copy(entries = emptyList(), previousGames = (listOf(saved) + s.previousGames).take(200))
     }
 
     fun deletePreviousGame(id: String) = update { s ->

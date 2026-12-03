@@ -1,0 +1,437 @@
+package com.domino1.marcador
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.sin
+
+private fun L(lang: String, es: String, en: String) = if (lang == "en" || lang == "fr") en else es
+
+// ───────────── Estadisticas ─────────────
+
+class TeamStat(val name: String, var color: String) {
+    var games = 0; var wins = 0; var points = 0; var hands = 0; var best = 0
+    var shutouts = 0; var streak = 0; var bestStreak = 0
+}
+
+class Record(val value: Int, val who: String, val date: Long)
+
+class StatsResult(
+    val teams: List<TeamStat>,
+    val dominoBy: List<Pair<String, Int>>,
+    val games: Int,
+    val hands: Int,
+    val bestHand: Record?,
+    val biggestMargin: Record?,
+    val longest: Int,
+    val fastest: Record?,
+)
+
+private fun groupsOf(players: List<Player>, mesas: Int): List<List<Player>> =
+    if (mesas > 0) players.chunked(2) else listOf(players)
+
+fun computeStats(s: GameState, t: Str): StatsResult {
+    val all = ArrayList<PreviousGame>(s.previousGames.reversed())
+    if (s.entries.isNotEmpty()) all.add(PreviousGame("cur", System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas))
+    val teams = LinkedHashMap<String, TeamStat>()
+    val dom = HashMap<String, Int>()
+    var games = 0; var hands = 0; var longest = 0
+    var bestHand: Record? = null; var margin: Record? = null; var fastest: Record? = null
+    for (g in all) {
+        val totals = computeTotals(g.entries)
+        for (grp in groupsOf(g.players, g.mesas)) {
+            val ids = grp.map { it.id }.toSet()
+            val ge = g.entries.filter { !it.deleted && it.playerId in ids }
+            if (ge.isEmpty()) continue
+            games++
+            longest = max(longest, ge.size)
+            val sorted = grp.sortedByDescending { totals[it.id] ?: 0 }
+            val top = sorted.first()
+            val topTotal = totals[top.id] ?: 0
+            val won = topTotal >= g.target
+            for (p in grp) {
+                val nm = translatePlayerName(p.name, t).trim()
+                val ts = teams.getOrPut(nm.lowercase()) { TeamStat(nm, p.color) }
+                ts.color = p.color
+                ts.games++
+                val mine = ge.filter { it.playerId == p.id }
+                ts.points += totals[p.id] ?: 0
+                for (e in mine) {
+                    if (e.points > 0) ts.hands++
+                    if (e.points > ts.best) ts.best = e.points
+                    if (e.points > (bestHand?.value ?: 0)) bestHand = Record(e.points, nm, g.date)
+                    if (!e.tie && e.by.isNotBlank()) dom[e.by.trim()] = (dom[e.by.trim()] ?: 0) + 1
+                }
+                hands += mine.count { it.points > 0 }
+                if (won) {
+                    if (p.id == top.id) {
+                        ts.wins++; ts.streak++; ts.bestStreak = max(ts.bestStreak, ts.streak)
+                        if (grp.any { it.id != p.id && (totals[it.id] ?: 0) == 0 }) ts.shutouts++
+                        val m = topTotal - (totals[sorted.getOrNull(1)?.id] ?: 0)
+                        if (m > (margin?.value ?: -1)) margin = Record(m, nm, g.date)
+                        val nHands = mine.size
+                        if (fastest == null || nHands < fastest.value) fastest = Record(nHands, nm, g.date)
+                    } else ts.streak = 0
+                }
+            }
+        }
+    }
+    return StatsResult(
+        teams.values.sortedByDescending { it.wins }, dom.entries.sortedByDescending { it.value }.map { it.key to it.value },
+        games, hands, bestHand, margin, longest, fastest,
+    )
+}
+
+// ───────────── Pantalla Historial ─────────────
+
+@Composable
+fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) {
+    var deleteId by remember { mutableStateOf<String?>(null) }
+    var clearAll by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(0) }
+    val lang = s.lang
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(C.bg).systemBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Fi.Archive, null, tint = C.primary, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(L(lang, "Historial", "History"), color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                if (s.previousGames.isNotEmpty()) {
+                    Box(Modifier.size(40.dp).hClickable { clearAll = true }, contentAlignment = Alignment.Center) {
+                        Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Box(Modifier.size(40.dp).hClickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                    Icon(Fi.X, null, tint = C.fg, modifier = Modifier.size(22.dp))
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.card).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(L(lang, "Partidas", "Games"), L(lang, "Estadísticas", "Stats")).forEachIndexed { i, label ->
+                    val sel = tab == i
+                    val bg by androidx.compose.animation.animateColorAsState(if (sel) C.primary else Color.Transparent, tween(220), label = "tab")
+                    Box(
+                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp)).background(bg).hClickable { tab = i },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = if (sel) Color.Black else C.muted, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Crossfade(tab, label = "histTab", modifier = Modifier.weight(1f)) { cur ->
+                if (cur == 0) GamesTab(s, t) { deleteId = it } else StatsTab(s, t)
+            }
+        }
+    }
+    deleteId?.let { id ->
+        ConfirmDialog(t.deleteGame, t.confirmDeleteGame, t.deleteConfirm, t, { deleteId = null }) {
+            vm.deletePreviousGame(id)
+            deleteId = null
+        }
+    }
+    if (clearAll) {
+        ConfirmDialog(t.clearHistoryTitle, t.clearHistoryMsg, t.clearHistoryConfirm, t, { clearAll = false }) {
+            vm.clearPreviousGames()
+            clearAll = false
+        }
+    }
+}
+
+@Composable
+private fun GamesTab(s: GameState, t: Str, onDelete: (String) -> Unit) {
+    if (s.previousGames.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(t.previousGamesEmpty, color = C.muted, fontSize = 16.sp)
+        }
+        return
+    }
+    val fmt = remember(s.lang) { SimpleDateFormat("EEE d MMM yyyy, h:mm a", Locale.getDefault()) }
+    val ls = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().scrollbar(ls), state = ls, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(s.previousGames, key = { it.id }) { g ->
+            GameCard(g, s.lang, t, fmt, { onDelete(g.id) }, Modifier.animateItem())
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateFormat, onDelete: () -> Unit, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val totals = remember(g) { computeTotals(g.entries) }
+    val liveHands = g.entries.count { !it.deleted }
+    val topTotal = g.players.maxOfOrNull { totals[it.id] ?: 0 } ?: 0
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.card)
+            .border(1.dp, if (open) C.primary.copy(alpha = 0.6f) else C.border, RoundedCornerShape(18.dp))
+            .animateContentSize(tween(260))
+            .hClickable { open = !open }
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "anotaciones", "entries"),
+                    color = C.muted, fontSize = 12.sp,
+                )
+            }
+            Box(Modifier.size(36.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
+                Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        g.players.forEach { p ->
+            val total = totals[p.id] ?: 0
+            val winner = total >= g.target && total == topTotal
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(parseColor(p.color)))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(translatePlayerName(p.name, t), color = parseColor(p.color), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val mem = p.members.filter { it.isNotBlank() }
+                    if (mem.isNotEmpty()) Text(mem.joinToString(" y "), color = C.muted, fontSize = 11.sp, maxLines = 1)
+                }
+                if (winner) {
+                    Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text("$total", color = if (winner) C.primary else C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
+            g.players.forEach { p ->
+                val list = g.entries.filter { it.playerId == p.id }
+                if (list.isEmpty()) return@forEach
+                Spacer(Modifier.height(10.dp))
+                Text(translatePlayerName(p.name, t), color = parseColor(p.color), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(4.dp))
+                var n = 0
+                list.forEach { e ->
+                    if (!e.deleted) n++
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (e.deleted) "–" else "$n", color = C.muted, fontSize = 12.sp, modifier = Modifier.width(22.dp))
+                        Text(
+                            "+${e.points}", color = if (e.deleted) C.muted else parseColor(p.color), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            textDecoration = if (e.deleted) TextDecoration.LineThrough else null, modifier = Modifier.width(56.dp),
+                        )
+                        val tags = buildList {
+                            if (e.extra) add("Extras")
+                            if (e.tie) add(L(lang, "Empate", "Tie"))
+                            if (e.edited) add(L(lang, "Editado", "Edited") + (if (e.history.isNotEmpty()) " (" + e.history.joinToString("→") { "+$it" } + ")" else ""))
+                            if (e.deleted) add(L(lang, "Borrado", "Deleted"))
+                            if (e.by.isNotBlank()) add(e.by)
+                        }
+                        Text(tags.joinToString(" · "), color = C.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        } else {
+            Text(L(lang, "Toca para ver el detalle", "Tap for details"), color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatsTab(s: GameState, t: Str) {
+    val lang = s.lang
+    val st = remember(s.previousGames, s.entries, s.players, s.lang) { computeStats(s, t) }
+    if (st.games == 0) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(L(lang, "Juega una partida y aquí verás tus estadísticas", "Play a game and your stats will show here"), color = C.muted, fontSize = 16.sp)
+        }
+        return
+    }
+    val fmt = remember { SimpleDateFormat("d MMM yyyy", Locale.getDefault()) }
+    val sc = rememberScrollState()
+    Column(Modifier.fillMaxSize().scrollbar(sc).verticalScroll(sc), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(st.games, L(lang, "Partidas", "Games"), Modifier.weight(1f))
+            StatTile(st.hands, L(lang, "Manos", "Hands"), Modifier.weight(1f))
+            StatTile(st.bestHand?.value ?: 0, L(lang, "Mejor mano", "Best hand"), Modifier.weight(1f))
+        }
+        st.teams.forEach { ts -> TeamCard(ts, lang) }
+        if (st.dominoBy.isNotEmpty()) {
+            Panel(L(lang, "Quién dominó más manos", "Who went out most")) {
+                val mx = st.dominoBy.first().second.toFloat()
+                st.dominoBy.take(8).forEachIndexed { i, (name, n) ->
+                    val frac by animateFloatAsState(n / mx, tween(800), label = "dom")
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}", color = C.muted, fontSize = 13.sp, modifier = Modifier.width(20.dp))
+                        Text(name, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(90.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(C.surface)) {
+                            Box(Modifier.fillMaxWidth(frac).height(14.dp).clip(RoundedCornerShape(7.dp)).background(if (i == 0) Color(0xFFFBBF24) else C.primary))
+                        }
+                        Text("$n", color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
+        Panel(L(lang, "Récords", "Records")) {
+            st.bestHand?.let { RecordRow(Fi.Star, L(lang, "Mejor mano", "Best hand"), "+${it.value}  ·  ${it.who}  ·  ${fmt.format(Date(it.date))}") }
+            st.biggestMargin?.let { RecordRow(Fi.Trophy, L(lang, "Mayor diferencia", "Biggest margin"), "${it.value}  ·  ${it.who}") }
+            st.fastest?.let { RecordRow(Fi.Check, L(lang, "Victoria más rápida", "Fastest win"), L(lang, "${it.value} anotaciones", "${it.value} entries") + "  ·  ${it.who}") }
+            RecordRow(Fi.Archive, L(lang, "Partida más larga", "Longest game"), L(lang, "${st.longest} anotaciones", "${st.longest} entries"))
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun Panel(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.card).border(1.dp, C.border, RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Text(title, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+
+@Composable
+private fun RecordRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(label, color = C.muted, fontSize = 12.sp)
+            Text(value, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun StatTile(value: Int, label: String, modifier: Modifier) {
+    val v by animateIntAsState(value, tween(900), label = "tile")
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(C.card).border(1.dp, C.border, RoundedCornerShape(16.dp)).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("$v", color = C.primary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = C.muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun TeamCard(ts: TeamStat, lang: String) {
+    val col = parseColor(ts.color)
+    val rate = if (ts.games == 0) 0f else ts.wins.toFloat() / ts.games
+    val frac by animateFloatAsState(rate, tween(900), label = "rate")
+    val avg = if (ts.hands == 0) 0 else ts.points / ts.hands
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.card).border(1.5.dp, col.copy(alpha = 0.7f), RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(ts.name, color = col, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${(rate * 100).toInt()}%", color = col, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(C.surface)) {
+            Box(Modifier.fillMaxWidth(frac).height(10.dp).clip(RoundedCornerShape(5.dp)).background(col))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row {
+            MiniStat("${ts.wins}/${ts.games}", L(lang, "Victorias", "Wins"), Modifier.weight(1f))
+            MiniStat("$avg", L(lang, "Prom. mano", "Avg hand"), Modifier.weight(1f))
+            MiniStat("+${ts.best}", L(lang, "Mejor", "Best"), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(6.dp))
+        Row {
+            MiniStat("${ts.bestStreak}", L(lang, "Mejor racha", "Best streak"), Modifier.weight(1f))
+            MiniStat("${ts.streak}", L(lang, "Racha actual", "Current streak"), Modifier.weight(1f))
+            MiniStat("${ts.shutouts}", L(lang, "Sin anotar", "Shutouts"), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = C.fg, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = C.muted, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+// ───────────── Confeti y aviso de record ─────────────
+
+@Composable
+fun Confetti(modifier: Modifier = Modifier) {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, tween(3600, easing = LinearEasing)) }
+    val seeds = remember { List(90) { floatArrayOf(Math.random().toFloat(), Math.random().toFloat(), Math.random().toFloat(), Math.random().toFloat()) } }
+    val colors = remember { listOf(Color(0xFFEF4444), Color(0xFF3B82F6), Color(0xFF22C55E), Color(0xFFFBBF24), Color(0xFFA855F7), Color(0xFFEC4899)) }
+    Canvas(modifier.fillMaxSize()) {
+        val t = p.value
+        seeds.forEachIndexed { i, sd ->
+            val delay = sd[0] * 0.35f
+            val tt = ((t - delay) / (1f - delay)).coerceIn(0f, 1f)
+            if (tt <= 0f) return@forEachIndexed
+            val x = sd[1] * size.width + sin((tt * 6f + sd[2] * 6f).toDouble()).toFloat() * 26f
+            val y = -30f + tt * (size.height + 60f) * (0.7f + sd[3] * 0.5f)
+            val w = 10f + sd[2] * 10f
+            val alpha = if (tt > 0.8f) (1f - tt) / 0.2f else 1f
+            rotate(degrees = tt * 540f * (sd[3] + 0.5f), pivot = Offset(x, y)) {
+                drawRect(colors[i % colors.size].copy(alpha = alpha), topLeft = Offset(x - w / 2, y - w / 4), size = Size(w, w / 2))
+            }
+        }
+    }
+}
+
+fun bestHandBefore(s: GameState): Int {
+    var b = 0
+    for (g in s.previousGames) for (e in g.entries) if (!e.deleted && e.points > b) b = e.points
+    for (e in s.entries.dropLast(1)) if (!e.deleted && e.points > b) b = e.points
+    return b
+}
