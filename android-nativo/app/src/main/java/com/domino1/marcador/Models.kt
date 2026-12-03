@@ -58,6 +58,7 @@ data class GameState(
     val colorTheme: String = "classic",
     val voiceOn: Boolean = false,
     val wakeWord: String = "Dominó",
+    val aiOn: Boolean = true,
     val timerOn: Boolean = false,
     val timerStart: Long = 0,
     val statsResetAt: Long = 0,
@@ -131,6 +132,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("colorTheme", colorTheme)
     .put("voiceOn", voiceOn)
     .put("wakeWord", wakeWord)
+    .put("aiOn", aiOn)
     .put("timerOn", timerOn)
     .put("timerStart", timerStart)
     .put("statsResetAt", statsResetAt)
@@ -198,6 +200,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         soundOn = o.optBoolean("soundOn", true),
         colorTheme = o.optString("colorTheme", "classic").let { if (it in PALETTES.keys) it else "classic" },
         voiceOn = o.optBoolean("voiceOn", false),
+        aiOn = o.optBoolean("aiOn", true),
         wakeWord = o.optString("wakeWord", "Dominó").ifBlank { "Dominó" },
         timerOn = o.optBoolean("timerOn", false),
         timerStart = o.optLong("timerStart", 0),

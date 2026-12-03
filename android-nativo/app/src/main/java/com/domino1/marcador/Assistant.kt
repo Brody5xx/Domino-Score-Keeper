@@ -158,13 +158,15 @@ class VoiceAssistant(
     private val getLang: () -> String,
     private val getWake: () -> String,
     /** Recibe lo que se dijo despues de la palabra clave. Devuelve (respuesta, seguir escuchando comando). */
-    private val onCommand: (String) -> Pair<String, Boolean>,
+    private val onCommand: (String, (String, Boolean) -> Unit) -> Unit,
 ) {
     var active by mutableStateOf(false)
     var commandMode by mutableStateOf(false)
     var heard by mutableStateOf("")
     var reply by mutableStateOf("")
     var failed by mutableStateOf(false)
+    var thinking by mutableStateOf(false)
+    private var busy = false
 
     private val main = Handler(Looper.getMainLooper())
     private var rec: SpeechRecognizer? = null
@@ -208,7 +210,7 @@ class VoiceAssistant(
     private fun schedule(delay: Long) {
         main.postDelayed({
             if (!active) return@postDelayed
-            if (Voice.speaking) { schedule(350); return@postDelayed }
+            if (Voice.speaking || busy) { schedule(350); return@postDelayed }
             begin()
         }, delay)
     }
@@ -256,7 +258,7 @@ class VoiceAssistant(
     }
 
     private fun handle(options: List<String>) {
-        if (options.isEmpty()) return
+        if (options.isEmpty() || busy) return
         heard = options.first()
         val now = System.currentTimeMillis()
         if (commandMode && now > deadline) commandMode = false
@@ -279,12 +281,18 @@ class VoiceAssistant(
     }
 
     private fun run(text: String) {
-        val (msg, keep) = onCommand(text)
-        reply = msg
-        if (keep) {
-            commandMode = true
-            deadline = System.currentTimeMillis() + 8000
-        } else commandMode = false
-        if (msg.isNotBlank()) Voice.speak(msg, getLang())
+        busy = true
+        thinking = true
+        onCommand(text) { msg, keep ->
+            busy = false
+            thinking = false
+            if (!active) return@onCommand
+            reply = msg
+            if (keep) {
+                commandMode = true
+                deadline = System.currentTimeMillis() + 9000
+            } else commandMode = false
+            if (msg.isNotBlank()) Voice.speak(msg, getLang())
+        }
     }
 }

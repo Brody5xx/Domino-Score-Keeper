@@ -228,35 +228,55 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     val sNow by androidx.compose.runtime.rememberUpdatedState(s)
     var pendingPts by remember { mutableStateOf(0) }
     val assistant = remember {
-        VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }) { text ->
+        VoiceAssistant(appCtx, { sNow.lang }, { sNow.wakeWord }) { text, done ->
             val cs = sNow
             val ct = strings(cs.lang)
-            fun addFor(p: Player, pts: Int): Pair<String, Boolean> {
+            fun addFor(p: Player, pts: Int): String {
                 vm.addEntry(p.id, pts, extra = false, tie = false)
                 pendingPts = 0
                 val total = (computeTotals(cs.entries)[p.id] ?: 0) + pts
-                val msg = tx(cs.lang, "{team} más {n}, total {t}", "{team} plus {n}, total {t}")
+                return tx(cs.lang, "{team} más {n}, total {t}", "{team} plus {n}, total {t}")
                     .replace("{team}", translatePlayerName(p.name, ct)).replace("{n}", pts.toString()).replace("{t}", total.toString())
-                return msg to false
+            }
+            fun undoLast(): String {
+                val last = cs.entries.lastOrNull { !it.deleted }
+                return if (last != null) { vm.deleteEntry(last.id); tx(cs.lang, "Anotación borrada", "Entry removed") }
+                else tx(cs.lang, "No hay anotaciones", "No entries")
             }
             if (pendingPts > 0) {
                 val tm = findTeam(normalizeText(text), cs, ct)
-                if (tm != null) return@VoiceAssistant addFor(tm.first, pendingPts)
+                if (tm != null) { done(addFor(tm.first, pendingPts), false); return@VoiceAssistant }
             }
             val r = parseCommand(text, cs, ct)
-            when (r.kind) {
-                CMD_ADD -> addFor(cs.players.first { it.id == r.playerId }, r.pts)
-                CMD_NEED_TEAM -> {
-                    pendingPts = r.pts
-                    tx(cs.lang, "¿A qué equipo?", "Which team?") to true
+            if (r.kind == CMD_ADD) { val m = addFor(cs.players.first { it.id == r.playerId }, r.pts); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
+            if (r.kind == CMD_UNDO) { val m = undoLast(); AiBrain.remember(text, m); done(m, false); return@VoiceAssistant }
+            fun offline() {
+                when (r.kind) {
+                    CMD_NEED_TEAM -> { pendingPts = r.pts; done(tx(cs.lang, "¿A qué equipo?", "Which team?"), true) }
+                    CMD_SCORE -> done(dictateText(cs, ct), false)
+                    else -> { pendingPts = 0; done(tx(cs.lang, "No entendí", "I did not understand"), false) }
                 }
-                CMD_UNDO -> {
-                    val last = cs.entries.lastOrNull { !it.deleted }
-                    if (last != null) { vm.deleteEntry(last.id); tx(cs.lang, "Anotación borrada", "Entry removed") to false }
-                    else tx(cs.lang, "No hay anotaciones", "No entries") to false
+            }
+            if (!cs.aiOn) { offline(); return@VoiceAssistant }
+            AiBrain.ask(cs, ct, text) { o ->
+                if (o == null) { offline(); return@ask }
+                pendingPts = 0
+                val reply = o.optString("reply", "")
+                val team = cs.players.firstOrNull { it.id == o.optString("team") }
+                val pts = o.optInt("points", 0)
+                var keep = false
+                val msg = when (o.optString("action")) {
+                    "add" -> if (team != null && pts in 1..999) addFor(team, pts) else { keep = true; reply.ifBlank { tx(cs.lang, "¿A qué equipo?", "Which team?") } }
+                    "undo" -> undoLast()
+                    "target" -> if (pts in 10..9999) { vm.setTarget(pts); reply.ifBlank { pts.toString() } } else reply
+                    "rename" -> {
+                        val nn = o.optString("name").trim()
+                        if (team != null && nn.isNotEmpty()) { vm.setPlayerName(team.id, nn); reply.ifBlank { nn } } else reply
+                    }
+                    else -> { keep = true; reply.ifBlank { tx(cs.lang, "No entendí", "I did not understand") } }
                 }
-                CMD_SCORE -> dictateText(cs, ct) to false
-                else -> { pendingPts = 0; tx(cs.lang, "No entendí", "I did not understand") to false }
+                AiBrain.remember(text, msg)
+                done(msg, keep)
             }
         }
     }
@@ -358,6 +378,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         ) {
             val line = when {
                 assistant.failed -> tx(s.lang, "Micrófono o reconocimiento de voz no disponible", "Microphone or speech recognition unavailable")
+                assistant.thinking -> tx(s.lang, "Pensando…", "Thinking…")
                 assistant.reply.isNotBlank() -> assistant.reply
                 assistant.commandMode -> tx(s.lang, "Te escucho…", "Listening…")
                 else -> tx(s.lang, "Di «{w}»", "Say “{w}”").replace("{w}", s.wakeWord)

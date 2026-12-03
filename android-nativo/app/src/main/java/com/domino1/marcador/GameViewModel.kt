@@ -209,6 +209,8 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setWakeWord(w: String) = update { s -> s.copy(wakeWord = w.trim().take(20).ifBlank { "Dominó" }) }
 
+    fun setAi(on: Boolean) = update { s -> s.copy(aiOn = on) }
+
     fun setVoice(on: Boolean) = update { s -> s.copy(voiceOn = on) }
 
     fun setTimer(on: Boolean) = update { s -> s.copy(timerOn = on) }

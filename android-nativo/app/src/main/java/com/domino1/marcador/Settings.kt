@@ -382,6 +382,10 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     }
                 }
                 Section(tx(s.lang, "Asistente", "Assistant")) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                        SettingChip(tx(s.lang, "IA activada", "AI on"), s.aiOn) { vm.setAi(true) }
+                        SettingChip(tx(s.lang, "IA desactivada", "AI off"), !s.aiOn) { vm.setAi(false) }
+                    }
                     Text(tx(s.lang, "Palabra clave", "Wake word"), color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     var wake by remember(s.wakeWord) { mutableStateOf(s.wakeWord) }
                     androidx.compose.foundation.text.BasicTextField(
