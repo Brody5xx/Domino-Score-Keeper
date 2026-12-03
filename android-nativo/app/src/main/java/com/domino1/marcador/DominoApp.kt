@@ -1105,9 +1105,19 @@ private fun PlayerCard(
                     val pulse = 0.75f + 0.25f * leadA
                     val len = size.height * 0.62f
                     val sway = kotlin.math.sin(fall * 6.2831855f * 2f) * size.width * 0.015f
+                    // Abanico ancho de luz que cubre todo el encabezado (borde curvo suave)
+                    drawCircle(
+                        brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                            0f to glowColor.copy(alpha = 0.34f * pulse * liftF),
+                            0.45f to glowColor.copy(alpha = 0.15f * pulse * liftF),
+                            1f to Color.Transparent,
+                            center = Offset(lx, 0f), radius = size.width * 0.95f,
+                        ),
+                        radius = size.width * 0.95f, center = Offset(lx, 0f),
+                    )
                     // Cono suave: varias capas anchas y muy tenues dan bordes difuminados
                     for (i in 0 until 7) {
-                        val half = size.width * (0.14f + i * 0.07f)
+                        val half = size.width * (0.30f + i * 0.10f)
                         val cone = androidx.compose.ui.graphics.Path().apply {
                             moveTo(lx - 5f, 0f); lineTo(lx + 5f, 0f)
                             lineTo(lx + sway + half, len); lineTo(lx + sway - half, len); close()
@@ -1132,7 +1142,7 @@ private fun PlayerCard(
                         val sp = 0.35f + (i % 4) * 0.12f
                         val py = (fall * sp * 2f + i * 0.0773f) % 1f
                         val y = py * len
-                        val half = size.width * (0.05f + 0.40f * py)
+                        val half = size.width * (0.18f + 0.45f * py)
                         val x = lx + sway + u * half * 0.9f + kotlin.math.sin(fall * 6.2831855f * 3f + i) * 4f
                         val a = (kotlin.math.sin(py * 3.1415927f) * (0.35f + 0.65f * (0.5f + 0.5f * kotlin.math.sin(fall * 6.2831855f * 4f + i * 1.7f))) * liftF).coerceIn(0f, 1f)
                         drawCircle(Color.White.copy(alpha = 0.8f * a), radius = 0.9f + (i % 3) * 0.6f, center = Offset(x, y))
