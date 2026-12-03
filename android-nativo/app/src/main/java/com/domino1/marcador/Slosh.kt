@@ -425,6 +425,16 @@ fun SloshBg() {
                         close()
                     }
                     drawPath(dome, Color(0xFFB8641F).copy(alpha = 0.35f * dm.coerceAtMost(1f)))
+                    // abultamiento redondeado en el labio: liquido espeso que se estira antes de caer
+                    val bx = xin + dirv * 0.020f
+                    val bw2 = (0.030f + 0.014f * dm) * bw * sc
+                    val bh2 = (0.006f + 0.011f * dm) * bh * sc
+                    drawOval(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color(0xFFE39A45).copy(alpha = 0.75f), Color(0xFF9A4F14).copy(alpha = 0.55f)),
+                            startY = py(yb) - bh2, endY = py(yb) + bh2),
+                        topLeft = Offset(px(bx) - bw2 / 2f, py(yb - 0.004f) - bh2), size = androidx.compose.ui.geometry.Size(bw2, bh2 * 2f))
+                    drawOval(Color(0xFFFFF0D2).copy(alpha = 0.55f), topLeft = Offset(px(bx) - bw2 * 0.28f, py(yb - 0.004f) - bh2 * 0.7f), size = androidx.compose.ui.geometry.Size(bw2 * 0.4f, bh2 * 0.4f))
                     val edge = Path().apply {
                         moveTo(px(xin - dirv * 0.085f), py(yb + 0.002f))
                         cubicTo(px(xin - dirv * 0.055f), py(yb - 0.002f * dm), px(xin - dirv * 0.022f), py(top + 0.004f * dm), px(xt), py(top))
@@ -449,13 +459,44 @@ fun SloshBg() {
                 val wI = s.inten[side].coerceAtLeast(0.2f)
                 // pelicula mojada sobre la pared exterior del vidrio
                 val filmX0 = if (side == 1) xo - 0.016f else xo - 0.012f
-                drawRect(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color(0xFFD08030).copy(alpha = 0.22f * wI), Color(0xFF8A430F).copy(alpha = 0.12f * wI), Color.Transparent),
-                        startY = py(0.34f), endY = py(0.34f + 0.46f * s.head[side])),
-                    topLeft = Offset(px(filmX0), py(0.34f)),
-                    size = androidx.compose.ui.geometry.Size(0.030f * bw * sc, 0.46f * s.head[side] * bh * sc),
-                )
+                val fy1 = 0.34f + 0.46f * s.head[side]
+                val inner = filmX0 + (if (side == 1) 0.002f else 0.030f)
+                val outer = filmX0 + (if (side == 1) 0.030f else 0.002f)
+                val film = Path().apply {
+                    moveTo(px(inner), py(0.34f))
+                    lineTo(px(outer), py(0.34f))
+                    val steps = 24
+                    for (q in 1..steps) {
+                        val f = q.toFloat() / steps
+                        val wv = 0.0016f * sin(f * 21f - s.t * 2.2f + side) * f
+                        lineTo(px(outer + wv), py(0.34f + (fy1 - 0.34f) * f))
+                    }
+                    for (q in steps downTo 0) {
+                        val f = q.toFloat() / steps
+                        val wv = 0.0012f * sin(f * 17f - s.t * 1.8f + 2f * side) * f
+                        lineTo(px(inner + wv), py(0.34f + (fy1 - 0.34f) * f))
+                    }
+                    close()
+                }
+                drawPath(film, androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color(0xFFD08030).copy(alpha = 0.34f * wI), Color(0xFF8A430F).copy(alpha = 0.18f * wI), Color.Transparent),
+                    startY = py(0.34f), endY = py(fy1)))
+                // brillo fino en el borde exterior de la pelicula (refleja la luz)
+                val glint = Path().apply {
+                    moveTo(px(outer - dirv * 0.004f), py(0.352f))
+                    lineTo(px(outer - dirv * 0.004f + 0.0015f * sin(s.t * 1.5f)), py(0.34f + (fy1 - 0.34f) * 0.8f))
+                }
+                drawPath(glint, Color(0xFFFFEBC8).copy(alpha = 0.35f * wI), style = Stroke(width = 1.3f * u, cap = StrokeCap.Round))
+                // gotas gordas que resbalan por el vidrio y dejan un rastro
+                for (q in 0 until 3) {
+                    val ph2 = (s.t * (0.10f + 0.03f * q) + q * 0.37f + side * 0.2f) % 1f
+                    val yd = 0.37f + ph2 * (fy1 - 0.37f).coerceAtLeast(0f)
+                    val xd = filmX0 + (if (side == 1) 0.010f + 0.007f * q else 0.012f + 0.006f * q) + 0.0012f * sin(ph2 * 9f + q)
+                    val fade = (1f - ph2) * wI * s.head[side]
+                    drawLine(Color(0xFFB8641F).copy(alpha = 0.22f * fade), Offset(px(xd), py(0.37f)), Offset(px(xd), py(yd)), strokeWidth = 1.6f * u)
+                    drawCircle(Color(0xFFC77A2B).copy(alpha = 0.85f * fade), (2.2f + 0.5f * q) * u, Offset(px(xd), py(yd)))
+                    drawCircle(Color(0xFFFFF0D2).copy(alpha = 0.7f * fade), 0.8f * u, Offset(px(xd) - 0.6f * u, py(yd) - 0.8f * u))
+                }
                 val n = 40
                 fun ribbon(wf: Float, shift: Float, col: Color, dx: Float) {
                     val lp = ArrayList<Offset>(n + 1)
