@@ -56,6 +56,7 @@ data class GameState(
     val voiceOn: Boolean = false,
     val timerOn: Boolean = false,
     val timerStart: Long = 0,
+    val statsResetAt: Long = 0,
 ) {
     companion object {
         fun default(lang: String) = GameState(
@@ -122,6 +123,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("voiceOn", voiceOn)
     .put("timerOn", timerOn)
     .put("timerStart", timerStart)
+    .put("statsResetAt", statsResetAt)
     .put("customSounds", JSONArray(customSounds.map { JSONObject().put("id", it.id).put("name", it.name).put("path", it.path) }))
     .put("teamSounds", JSONObject(teamSounds as Map<*, *>))
     .put("previousGames", JSONArray(previousGames.map { it.toJson() }))
@@ -183,6 +185,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         voiceOn = o.optBoolean("voiceOn", false),
         timerOn = o.optBoolean("timerOn", false),
         timerStart = o.optLong("timerStart", 0),
+        statsResetAt = o.optLong("statsResetAt", 0),
         customSounds = o.optJSONArray("customSounds")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { CustomSound(it.optString("id"), it.optString("name"), it.optString("path")) } }
         } ?: emptyList(),

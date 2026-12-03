@@ -84,8 +84,9 @@ private fun groupsOf(players: List<Player>, mesas: Int): List<List<Player>> =
     if (mesas > 0) players.chunked(2) else listOf(players)
 
 fun computeStats(s: GameState, t: Str): StatsResult {
-    val all = ArrayList<PreviousGame>(s.previousGames.reversed())
-    if (s.entries.isNotEmpty()) all.add(PreviousGame("cur", System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas))
+    val all = ArrayList<PreviousGame>(s.previousGames.filter { it.date > s.statsResetAt }.reversed())
+    val curEntries = s.entries.filter { (it.id.take(13).toLongOrNull() ?: 0L) > s.statsResetAt }
+    if (curEntries.isNotEmpty()) all.add(PreviousGame("cur", System.currentTimeMillis(), s.players, curEntries, s.target, s.mesas))
     val teams = LinkedHashMap<String, TeamStat>()
     val dom = HashMap<String, Int>()
     var games = 0; var hands = 0; var longest = 0
@@ -141,6 +142,7 @@ fun computeStats(s: GameState, t: Str): StatsResult {
 fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) {
     var deleteId by remember { mutableStateOf<String?>(null) }
     var clearAll by remember { mutableStateOf(false) }
+    var resetStats by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(0) }
     val lang = s.lang
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -173,7 +175,7 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
             }
             Spacer(Modifier.height(12.dp))
             Crossfade(tab, label = "histTab", modifier = Modifier.weight(1f)) { cur ->
-                if (cur == 0) GamesTab(s, t) { deleteId = it } else StatsTab(s, t)
+                if (cur == 0) GamesTab(s, t) { deleteId = it } else StatsTab(s, t) { resetStats = true }
             }
         }
     }
@@ -182,6 +184,13 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
             vm.deletePreviousGame(id)
             deleteId = null
         }
+    }
+    if (resetStats) {
+        ConfirmDialog(
+            L(lang, "¿Borrar estadísticas?", "Delete stats?"),
+            L(lang, "Las estadísticas empiezan de cero. Tus partidas del historial se quedan guardadas.", "Stats start from zero. Your games in the history stay saved."),
+            L(lang, "Sí, borrar", "Yes, delete"), t, { resetStats = false },
+        ) { vm.resetStats(); resetStats = false }
     }
     if (clearAll) {
         ConfirmDialog(t.clearHistoryTitle, t.clearHistoryMsg, t.clearHistoryConfirm, t, { clearAll = false }) {
@@ -307,9 +316,9 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
 }
 
 @Composable
-private fun StatsTab(s: GameState, t: Str) {
+private fun StatsTab(s: GameState, t: Str, onReset: () -> Unit) {
     val lang = s.lang
-    val st = remember(s.previousGames, s.entries, s.players, s.lang) { computeStats(s, t) }
+    val st = remember(s.previousGames, s.entries, s.players, s.lang, s.statsResetAt) { computeStats(s, t) }
     if (st.games == 0) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(L(lang, "Juega una partida y aquí verás tus estadísticas", "Play a game and your stats will show here"), color = C.muted, fontSize = 16.sp)
@@ -346,6 +355,14 @@ private fun StatsTab(s: GameState, t: Str) {
             st.biggestMargin?.let { RecordRow(Fi.Trophy, L(lang, "Mayor diferencia", "Biggest margin"), "${it.value}  ·  ${it.who}") }
             st.fastest?.let { RecordRow(Fi.Check, L(lang, "Victoria más rápida", "Fastest win"), L(lang, "${it.value} anotaciones", "${it.value} entries") + "  ·  ${it.who}") }
             RecordRow(Fi.Archive, L(lang, "Partida más larga", "Longest game"), L(lang, "${st.longest} anotaciones", "${st.longest} entries"))
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.destructive, RoundedCornerShape(14.dp)).hClickable(onClick = onReset).padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(L(lang, "Borrar estadísticas", "Delete stats"), color = C.destructive, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
         Spacer(Modifier.height(16.dp))
     }

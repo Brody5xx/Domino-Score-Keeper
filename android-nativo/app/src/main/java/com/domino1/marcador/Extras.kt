@@ -15,6 +15,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.unit.dp
 
 /** Voz: dice el marcador en voz alta. */
 object Voice {
@@ -146,3 +147,42 @@ fun shareGameImage(ctx: Context, g: PreviousGame, t: Str, title: String) {
 }
 
 fun tx(lang: String, es: String, en: String) = if (lang == "en" || lang == "fr") en else es
+
+/** Texto largo para el boton de dictar: puntos y lo que falta de cada equipo. */
+fun dictateText(s: GameState, t: Str): String {
+    val totals = computeTotals(s.entries)
+    val en = s.lang == "en"
+    return s.players.joinToString(". ") { p ->
+        val total = totals[p.id] ?: 0
+        val name = translatePlayerName(p.name, t)
+        if (total >= s.target) (if (en) "$name $total, winner" else "$name $total, ganó")
+        else (if (en) "$name $total, ${s.target - total} to go" else "$name $total, faltan ${s.target - total}")
+    }
+}
+
+val VolumeIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder(
+        name = "Volume", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathData {
+                moveTo(3f, 9f); lineTo(7f, 9f); lineTo(12f, 4f); lineTo(12f, 20f); lineTo(7f, 15f); lineTo(3f, 15f); close()
+            },
+            fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathData {
+                moveTo(15.5f, 8.5f); arcTo(5f, 5f, 0f, false, true, 15.5f, 15.5f)
+            },
+            stroke = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+            strokeLineWidth = 2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathData {
+                moveTo(18.5f, 5.5f); arcTo(9f, 9f, 0f, false, true, 18.5f, 18.5f)
+            },
+            stroke = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+            strokeLineWidth = 2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+    }.build()
+}

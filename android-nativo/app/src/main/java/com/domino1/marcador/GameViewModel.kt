@@ -185,6 +185,8 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setColorTheme(id: String) = update { s -> if (id in PALETTES.keys) s.copy(colorTheme = id) else s }
 
+    fun resetStats() = update { s -> s.copy(statsResetAt = System.currentTimeMillis()) }
+
     fun setVoice(on: Boolean) = update { s -> s.copy(voiceOn = on) }
 
     fun setTimer(on: Boolean) = update { s -> s.copy(timerOn = on) }

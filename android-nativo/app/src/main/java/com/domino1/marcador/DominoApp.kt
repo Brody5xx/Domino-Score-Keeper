@@ -190,6 +190,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     var showRestart by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showBig by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
 
@@ -283,6 +284,12 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                         modifier = Modifier.padding(end = 4.dp).align(Alignment.CenterVertically),
                     )
                 }
+                Box(
+                    Modifier.tutTag("speak").size(38.dp).clip(RoundedCornerShape(10.dp)).background(C.card)
+                        .border(1.dp, C.border, RoundedCornerShape(10.dp))
+                        .hClickable { Voice.speak(dictateText(s, t), s.lang) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(VolumeIcon, null, tint = C.primary, modifier = Modifier.size(20.dp)) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(t["tournamentShort"], color = C.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Box(
@@ -425,15 +432,31 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp).height(46.dp)
-                    .clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.border, RoundedCornerShape(12.dp))
-                    .hClickable { tutStep = 0 },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Fi.HelpCircle, null, tint = C.muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(t["tutorialShowAgain"], color = C.muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    Modifier.weight(1f).height(46.dp)
+                        .clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.border, RoundedCornerShape(12.dp))
+                        .hClickable { tutStep = 0 },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Fi.HelpCircle, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(t["tutorialShowAgain"], color = C.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                Row(
+                    Modifier.weight(1f).height(46.dp)
+                        .clip(RoundedCornerShape(12.dp)).border(1.5.dp, C.primary.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .hClickable { showBig = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Fi.Eye, null, tint = C.primary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tx(s.lang, "Marcador grande", "Big score"), color = C.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
             }
         }
@@ -544,6 +567,10 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     showRestart = false
                 },
             )
+        }
+
+        if (showBig) {
+            BigScoreDialog(s, t) { showBig = false }
         }
 
         if (showHistory) {
