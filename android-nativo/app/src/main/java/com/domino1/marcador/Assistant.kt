@@ -190,6 +190,7 @@ class VoiceAssistant(
         if (!SpeechRecognizer.isRecognitionAvailable(ctx)) { failed = true; reply = "!"; return }
         failed = false
         active = true
+        Voice.suppressAuto = true
         commandMode = false
         heard = ""
         reply = ""
@@ -200,6 +201,11 @@ class VoiceAssistant(
 
     fun stop() {
         active = false
+        Voice.suppressAuto = false
+        reply = ""
+        heard = ""
+        thinking = false
+        busy = false
         commandMode = false
         main.removeCallbacksAndMessages(null)
         try { rec?.cancel(); rec?.destroy() } catch (_: Throwable) {}
@@ -220,6 +226,7 @@ class VoiceAssistant(
     }
 
     private fun begin() {
+        if (commandMode && System.currentTimeMillis() > deadline) commandMode = false
         try { rec?.cancel(); rec?.destroy() } catch (_: Throwable) {}
         val r = SpeechRecognizer.createSpeechRecognizer(ctx)
         rec = r
@@ -288,6 +295,8 @@ class VoiceAssistant(
             thinking = false
             if (!active) return@onCommand
             reply = msg
+            val mine = msg
+            main.postDelayed({ if (reply == mine) { reply = ""; heard = "" } }, 3500)
             if (keep) {
                 commandMode = true
                 deadline = System.currentTimeMillis() + 9000

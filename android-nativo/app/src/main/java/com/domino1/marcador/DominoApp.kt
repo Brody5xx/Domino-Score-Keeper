@@ -180,7 +180,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
     var voiceSize by remember { mutableStateOf(s.entries.size) }
     LaunchedEffect(s.entries.size) {
         val e = s.entries.lastOrNull()
-        if (s.entries.size > voiceSize && e != null && !e.deleted && s.voiceOn && tutStep == null) {
+        if (s.entries.size > voiceSize && e != null && !e.deleted && s.voiceOn && !Voice.suppressAuto && tutStep == null) {
             Voice.speak(Voice.scoreText(s, t, e.playerId), s.lang)
         }
         voiceSize = s.entries.size
@@ -237,9 +237,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 else vm.addEntry(p.id, pts, extra = false, tie = false)
                 pendingPts = 0
                 pendingQuick = null
-                val total = (computeTotals(cs.entries)[p.id] ?: 0) + pts
-                return (if (qb != null) qb.name + ". " else "") + tx(cs.lang, "{team} más {n}, total {t}", "{team} plus {n}, total {t}")
-                    .replace("{team}", translatePlayerName(p.name, ct)).replace("{n}", pts.toString()).replace("{t}", total.toString())
+                return (if (qb != null) qb.name + " " else "") + tx(cs.lang, "más {n}", "plus {n}").replace("{n}", pts.toString())
             }
             fun undoLast(): String {
                 val last = cs.entries.lastOrNull { !it.deleted }
@@ -391,7 +389,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             }
         }
         androidx.compose.animation.AnimatedVisibility(
-            visible = (assistant.active || assistant.failed) && tutStep == null,
+            visible = (assistant.failed || assistant.thinking || assistant.commandMode || assistant.reply.isNotBlank()) && assistant.active.or(assistant.failed) && tutStep == null,
             enter = androidx.compose.animation.slideInVertically { -it } + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 70.dp, start = 24.dp, end = 24.dp).zIndex(7f),
@@ -401,7 +399,7 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 assistant.thinking -> tx(s.lang, "Pensando…", "Thinking…")
                 assistant.reply.isNotBlank() -> assistant.reply
                 assistant.commandMode -> tx(s.lang, "Te escucho…", "Listening…")
-                else -> tx(s.lang, "Di «{w}»", "Say “{w}”").replace("{w}", s.wakeWord)
+                else -> ""
             }
             Row(
                 Modifier.clip(RoundedCornerShape(20.dp)).background(C.card)
@@ -963,9 +961,9 @@ private fun PlayerCard(
             .border(1.5.dp, color.copy(alpha = 0.85f), shape),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Column(Modifier.fillMaxWidth().background(color.copy(alpha = 0.12f)).hClickable(onClick = onRename), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
-            Modifier.fillMaxWidth().background(color.copy(alpha = 0.12f)).hClickable(onClick = onRename)
-                .padding(horizontal = 8.dp, vertical = 11.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 11.dp, bottom = if (player.members.any { it.isNotBlank() }) 2.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
@@ -991,6 +989,15 @@ private fun PlayerCard(
                     Text(t.won, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
+        }
+        val memberNames = player.members.filter { it.isNotBlank() }
+        if (memberNames.isNotEmpty()) {
+            Text(
+                memberNames.joinToString(" · "), color = color.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+            )
+        }
         }
         val shown by androidx.compose.animation.core.animateIntAsState(total, tween(450), label = "marcador")
         val pop = remember { androidx.compose.animation.core.Animatable(1f) }

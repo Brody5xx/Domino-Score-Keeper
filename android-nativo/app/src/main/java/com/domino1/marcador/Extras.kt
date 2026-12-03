@@ -22,6 +22,7 @@ object Voice {
     private var tts: TextToSpeech? = null
     private var ready = false
     @Volatile var speaking = false
+    @Volatile var suppressAuto = false
 
     fun init(ctx: Context) {
         if (tts != null) return
