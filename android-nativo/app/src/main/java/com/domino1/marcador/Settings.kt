@@ -175,6 +175,33 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
         }
     }
 
+    var askTurn by remember { mutableStateOf(false) }
+    var turnText by remember { mutableStateOf("") }
+    if (askTurn) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askTurn = false },
+            containerColor = C.card,
+            title = { Text(tx(s.lang, "Tiempo por turno (segundos)", "Turn time (seconds)"), color = C.fg, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = turnText, onValueChange = { v -> turnText = v.filter { it.isDigit() }.take(4) }, singleLine = true,
+                    placeholder = { Text("75", color = C.muted) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.primary, unfocusedBorderColor = C.border, cursorColor = C.primary),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val v = turnText.toIntOrNull()
+                    if (v != null && v >= 5) vm.setTurnSeconds(v)
+                    askTurn = false
+                }) { Text(t.save, color = C.primary, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askTurn = false }) { Text(t.cancel, color = C.fg) } },
+        )
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -353,6 +380,19 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                     )
                     Row {
                     }
+                }
+                Section(tx(s.lang, "Tiempo por turno", "Turn time")) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val presets = listOf(0 to tx(s.lang, "Sin tiempo", "No limit"), 30 to "30 s", 45 to "45 s", 60 to "1 min", 90 to "1:30", 120 to "2 min")
+                        presets.forEach { (sec, label) -> SettingChip(label, s.turnSeconds == sec) { vm.setTurnSeconds(sec) } }
+                        val isCustom = presets.none { it.first == s.turnSeconds }
+                        SettingChip(if (isCustom) tx(s.lang, "Otro: ", "Custom: ") + s.turnSeconds + " s" else tx(s.lang, "Personalizado", "Custom"), isCustom) { askTurn = true }
+                    }
+                    Text(
+                        if (s.turnSeconds > 0) tx(s.lang, "Toca el reloj junto al nombre del equipo para empezar. Si tocas el del otro equipo, el tiempo pasa a ese equipo.", "Tap the clock next to a team name to start. Tapping the other team's clock hands the time over.")
+                        else tx(s.lang, "Sin límite de tiempo. Elige uno para que salga un reloj junto al nombre de cada equipo.", "No time limit. Pick one to show a clock next to each team name."),
+                        color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
                 Section(tx(s.lang, "Cronómetro de partida", "Game timer")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

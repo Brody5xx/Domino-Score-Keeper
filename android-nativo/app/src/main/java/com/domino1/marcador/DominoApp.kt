@@ -135,6 +135,35 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             vm.clearUndo()
         }
     }
+    var turnOwner by remember { mutableStateOf<String?>(null) }
+    var turnEnd by remember { mutableStateOf(0L) }
+    var turnNow by remember { mutableStateOf(0L) }
+    var turnExpired by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(s.entries.size, s.turnSeconds) { turnOwner = null; turnExpired = null }
+    LaunchedEffect(turnOwner, turnEnd) {
+        if (turnOwner != null) {
+            var lastBeep = -1L
+            while (true) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                turnNow = now
+                val left = turnEnd - now
+                if (left <= 0) {
+                    turnExpired = turnOwner
+                    turnOwner = null
+                    if (real.soundOn) turnBeep(true)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    break
+                }
+                val secsLeft = (left + 999) / 1000
+                if (secsLeft <= 5 && secsLeft != lastBeep) {
+                    lastBeep = secsLeft
+                    if (real.soundOn) turnBeep(false)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                kotlinx.coroutines.delay(100)
+            }
+        }
+    }
     var confetti by remember { mutableStateOf(false) }
     val winCount = s.players.count { (totals[it.id] ?: 0) >= s.target }
     var prevWinCount by remember { mutableStateOf(winCount) }
@@ -212,6 +241,25 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
             glow = p.id in glow,
             t = t,
             modifier = modifier,
+            turnLabel = if (s.turnSeconds > 0 && tutStep == null) {
+                if (turnOwner == p.id) turnLabel(turnEnd - turnNow) else if (turnExpired == p.id) "0:00" else turnLabel(s.turnSeconds * 1000L)
+            } else null,
+            turnPhase = when {
+                turnExpired == p.id -> 3
+                turnOwner == p.id -> if (turnEnd - turnNow <= 10_000) 2 else 1
+                else -> 0
+            },
+            onTurn = {
+                if (turnExpired == p.id) turnExpired = null
+                else if (turnOwner == p.id) turnOwner = null
+                else {
+                    turnExpired = null
+                    turnOwner = p.id
+                    turnEnd = android.os.SystemClock.elapsedRealtime() + s.turnSeconds * 1000L
+                    turnNow = android.os.SystemClock.elapsedRealtime()
+                }
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            },
             onRename = { renameFor = p.id },
             onAdd = { addFor = p.id },
             onEdit = { editing = it },
@@ -687,6 +735,9 @@ private fun PlayerCard(
     glow: Boolean,
     t: Str,
     modifier: Modifier,
+    turnLabel: String?,
+    turnPhase: Int,
+    onTurn: () -> Unit,
     onRename: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (ScoreEntry) -> Unit,
@@ -713,6 +764,17 @@ private fun PlayerCard(
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
             Icon(Fi.Edit2, null, tint = color, modifier = Modifier.size(12.dp).alpha(0.6f))
+            if (turnLabel != null) {
+                val pulse = rememberInfiniteTransition(label = "tp")
+                val pa by pulse.animateFloat(1f, 0.35f, infiniteRepeatable(tween(450), RepeatMode.Reverse), label = "tpa")
+                val bg = when (turnPhase) { 1 -> color; 2 -> Color(0xFFF59E0B); 3 -> C.destructive; else -> color.copy(alpha = 0.16f) }
+                val fg = when (turnPhase) { 0 -> color; 3 -> Color.White; else -> Color.Black }
+                Box(
+                    Modifier.alpha(if (turnPhase == 3) pa else 1f).clip(RoundedCornerShape(8.dp)).background(bg)
+                        .border(1.dp, if (turnPhase == 0) color else Color.Transparent, RoundedCornerShape(8.dp))
+                        .hClickable(onClick = onTurn).padding(horizontal = 7.dp, vertical = 3.dp),
+                ) { Text(turnLabel, color = fg, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) }
+            }
             if (won) {
                 Box(Modifier.clip(RoundedCornerShape(6.dp)).background(color).padding(horizontal = 6.dp, vertical = 2.dp)) {
                     Text(t.won, color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)

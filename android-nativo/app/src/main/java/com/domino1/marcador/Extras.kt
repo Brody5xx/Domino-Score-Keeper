@@ -186,3 +186,17 @@ val VolumeIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
         )
     }.build()
 }
+
+/** Pitido corto (cuenta regresiva) o largo (se acabo el tiempo). */
+fun turnBeep(long: Boolean) {
+    try {
+        val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 90)
+        tg.startTone(if (long) android.media.ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD else android.media.ToneGenerator.TONE_PROP_BEEP, if (long) 900 else 120)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { tg.release() } catch (_: Throwable) {} }, if (long) 1200L else 400L)
+    } catch (_: Throwable) {}
+}
+
+fun turnLabel(ms: Long): String {
+    val sec = ((ms + 999) / 1000).coerceAtLeast(0)
+    return String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
+}
