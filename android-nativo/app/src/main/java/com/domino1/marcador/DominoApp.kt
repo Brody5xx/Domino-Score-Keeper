@@ -29,9 +29,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.requiredSize
@@ -1817,10 +1821,26 @@ private fun RenameDialog(
     var m2 by remember { mutableStateOf(initialMembers.getOrElse(1) { "" }) }
     var color by remember { mutableStateOf(initialColor) }
     val accent by androidx.compose.animation.animateColorAsState(parseColor(color), tween(250), label = "acc")
+    // arrastrar nombres guardados a los lugares de los jugadores
+    var dragName by remember { mutableStateOf<String?>(null) }
+    var dragPos by remember { mutableStateOf(Offset.Zero) }
+    var slot1 by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    var slot2 by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val hover = when {
+        dragName == null -> 0
+        slot1.contains(dragPos) -> 1
+        slot2.contains(dragPos) -> 2
+        else -> 0
+    }
+    fun dropOn(slot: Int, nm: String) {
+        if (slot == 1) { if (nm.equals(m2, true)) m2 = m1; m1 = nm }
+        else if (slot == 2) { if (nm.equals(m1, true)) m1 = m2; m2 = nm }
+    }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {
+      Box(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = 24.dp).fillMaxWidth().heightIn(max = 760.dp)
                 .clip(RoundedCornerShape(28.dp)).background(C.card)
@@ -1863,13 +1883,15 @@ private fun RenameDialog(
                             value = m1, onValueChange = { if (it.length <= 20) m1 = it }, singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             placeholder = { Text(t.defaultPlayer(1), color = C.muted, fontSize = 14.sp) },
-                            textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
+                            textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(),
+                            modifier = Modifier.weight(1f).androidx_slot({ slot1 = it }, hover == 1, accent),
                         )
                         OutlinedTextField(
                             value = m2, onValueChange = { if (it.length <= 20) m2 = it }, singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             placeholder = { Text(t.defaultPlayer(2), color = C.muted, fontSize = 14.sp) },
-                            textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(), modifier = Modifier.weight(1f),
+                            textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(),
+                            modifier = Modifier.weight(1f).androidx_slot({ slot2 = it }, hover == 2, accent),
                         )
                     }
                 }
@@ -1880,14 +1902,30 @@ private fun RenameDialog(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             savedPlayers.forEach { nm ->
                                 val used = nm.equals(m1, true) || nm.equals(m2, true)
+                                var origin by remember(nm) { mutableStateOf(Offset.Zero) }
+                                var moved by remember(nm) { mutableStateOf(0f) }
+                                val isDragged = dragName == nm
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(20.dp))
+                                    Modifier.graphicsLayer { alpha = if (isDragged) 0.3f else 1f }
+                                        .androidx_pos { origin = it }
+                                        .clip(RoundedCornerShape(20.dp))
                                         .background(if (used) accent.copy(alpha = 0.22f) else C.input)
                                         .border(1.dp, if (used) accent else C.border, RoundedCornerShape(20.dp))
                                         .pointerInput(nm, m1, m2) {
                                             detectTapGestures(
                                                 onTap = { if (m1.isBlank()) m1 = nm else if (m2.isBlank() || !m2.equals(nm, true)) m2 = nm },
-                                                onLongPress = { onRemoveSaved(nm) },
+                                            )
+                                        }
+                                        .pointerInput(nm) {
+                                            androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                                                onDragStart = { off -> moved = 0f; dragName = nm; dragPos = origin + off },
+                                                onDrag = { _, amount -> dragPos += amount; moved += kotlin.math.abs(amount.x) + kotlin.math.abs(amount.y) },
+                                                onDragEnd = {
+                                                    val h = when { slot1.contains(dragPos) -> 1; slot2.contains(dragPos) -> 2; else -> 0 }
+                                                    if (h != 0) dropOn(h, nm) else if (moved < 14f) onRemoveSaved(nm)
+                                                    dragName = null
+                                                },
+                                                onDragCancel = { dragName = null },
                                             )
                                         }
                                         .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -1895,7 +1933,7 @@ private fun RenameDialog(
                             }
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(tx(t.lang, "Toca para elegir · mantén presionado para quitar", "Tap to choose · hold to remove"), color = C.muted.copy(alpha = 0.6f), fontSize = 10.sp)
+                        Text(tx(t.lang, "Toca para elegir · mantén y arrastra a un lugar · mantén sin mover para quitar", "Tap to choose · hold and drag to a spot · hold still to remove"), color = C.muted.copy(alpha = 0.6f), fontSize = 10.sp)
                     }
                 }
                 DialogPanel(t.pickColor) {
@@ -1959,8 +1997,26 @@ private fun RenameDialog(
                 ) { Text(t.save, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
             }
         }
+        // nombre que se va arrastrando con el dedo
+        dragName?.let { dn ->
+            Box(
+                Modifier.offset { androidx.compose.ui.unit.IntOffset(dragPos.x.toInt() - 90, dragPos.y.toInt() - 110) }
+                    .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f; shadowElevation = 24f }
+                    .clip(RoundedCornerShape(20.dp)).background(accent)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            ) { Text(dn, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+        }
+      }
     }
 }
+
+private fun Modifier.androidx_slot(onRect: (androidx.compose.ui.geometry.Rect) -> Unit, active: Boolean, accent: Color): Modifier =
+    this.onGloballyPositioned { onRect(it.boundsInRoot()) }
+        .graphicsLayer { val z = if (active) 1.05f else 1f; scaleX = z; scaleY = z }
+        .then(if (active) Modifier.border(2.dp, accent, RoundedCornerShape(14.dp)) else Modifier)
+
+private fun Modifier.androidx_pos(onPos: (Offset) -> Unit): Modifier =
+    this.onGloballyPositioned { onPos(it.positionInRoot()) }
 
 @Composable
 fun ConfirmDialog(
