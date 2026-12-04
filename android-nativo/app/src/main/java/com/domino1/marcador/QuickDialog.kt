@@ -48,10 +48,11 @@ private val GREEN = Color(0xFF22C55E)
 
 /** Color propio del boton rapido, o null si usa el verde de siempre. */
 fun quickCustom(hex: String): Color? = if (hex.isBlank()) null else runCatching { parseColor(hex) }.getOrNull()
-fun quickBg(hex: String): Color = quickCustom(hex) ?: Color(0x2022C55E)
-fun quickBorder(hex: String): Color = quickCustom(hex)?.let { if (it.luminance() > 0.7f) Color(0xFF9CA3AF) else it.copy(alpha = 1f) } ?: GREEN
-/** Letras que se ven bien sobre el color del boton: oscuras sobre colores claros, blancas sobre oscuros. */
-fun quickText(hex: String, fallback: Color): Color = quickCustom(hex)?.let { if (it.luminance() > 0.45f) Color(0xFF111111) else Color.White } ?: fallback
+fun quickBg(hex: String): Color = (quickCustom(hex) ?: GREEN).copy(alpha = 0.125f)
+/** Borde del color elegido; si es muy oscuro se aclara para que se vea. */
+fun quickBorder(hex: String): Color = quickCustom(hex)?.let { if (it.luminance() < 0.12f) androidx.compose.ui.graphics.lerp(it, Color.White, 0.55f) else it.copy(alpha = 1f) } ?: GREEN
+/** Color de los puntos (+25): el color del boton, aclarado si es oscuro para que se lea sobre el fondo. */
+fun quickText(hex: String, fallback: Color): Color = quickCustom(hex)?.let { if (it.luminance() < 0.2f) androidx.compose.ui.graphics.lerp(it, Color.White, 0.6f) else it.copy(alpha = 1f) } ?: fallback
 
 /** Ventana bonita para crear o editar un boton rapido de puntos. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -100,7 +101,7 @@ fun QuickButtonDialog(
                         Modifier.clip(RoundedCornerShape(50)).background(quickBg(color)).border(1.dp, quickBorder(color), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(name.ifBlank { tx(lang, "Nombre", "Name") }, color = if (name.isBlank()) C.muted else quickText(color, C.fg), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(name.ifBlank { tx(lang, "Nombre", "Name") }, color = if (name.isBlank()) C.muted else C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Spacer(Modifier.width(8.dp))
                         Text("+$value", color = quickText(color, GREEN), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     }

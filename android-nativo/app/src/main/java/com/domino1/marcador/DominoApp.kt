@@ -1653,37 +1653,44 @@ private fun AddDialog(
             Spacer(Modifier.height(12.dp))
             Text(tx(t.lang, "Botones rápidos", "Quick buttons"), color = C.muted, fontSize = 13.sp)
             Spacer(Modifier.height(6.dp))
-            SimpleFlow(Modifier.fillMaxWidth(), 8.dp, 8.dp) {
-                quick.forEach { qb ->
-                    Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(quickBg(qb.color)).border(1.dp, quickBorder(qb.color), RoundedCornerShape(50))
-                            .combinedClickable(
-                                onClick = {
-                                    if (isEdit) { text = qb.points.toString(); label = qb.name; extra = true }
-                                    else {
-                                        onQuick(qb, both, who)
-                                        if (text.isBlank()) onDismiss()
-                                    }
-                                },
-                                onLongClick = {
-                                    hapticFb.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    editId = qb.id; qName = qb.name; qPts = qb.points.toString(); qColor = qb.color; creating = true
-                                },
-                            ).padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(qb.name, color = quickText(qb.color, C.fg), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Spacer(Modifier.width(6.dp))
-                        Text("+${qb.points}", color = quickText(qb.color, Color(0xFF22C55E)), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                quick.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { qb ->
+                            Row(
+                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(50)).background(quickBg(qb.color)).border(1.2.dp, quickBorder(qb.color), RoundedCornerShape(50))
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (isEdit) { text = qb.points.toString(); label = qb.name; extra = true }
+                                            else {
+                                                onQuick(qb, both, who)
+                                                if (text.isBlank()) onDismiss()
+                                            }
+                                        },
+                                        onLongClick = {
+                                            hapticFb.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            editId = qb.id; qName = qb.name; qPts = qb.points.toString(); qColor = qb.color; creating = true
+                                        },
+                                    ).padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Text(qb.name, color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Spacer(Modifier.width(6.dp))
+                                Text("+${qb.points}", color = quickText(qb.color, Color(0xFF22C55E)), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).border(1.dp, C.muted, RoundedCornerShape(50))
-                        .hClickable(bounce = true) { editId = null; qName = ""; qPts = ""; qColor = ""; creating = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, C.muted, RoundedCornerShape(50))
+                        .hClickable(bounce = true) { editId = null; qName = ""; qPts = ""; qColor = ""; creating = true },
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(Fi.Plus, null, tint = C.muted, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(tx(t.lang, "Agregar botón", "Add button"), color = C.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
