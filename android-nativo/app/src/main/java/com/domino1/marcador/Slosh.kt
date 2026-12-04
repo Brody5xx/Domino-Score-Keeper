@@ -363,7 +363,7 @@ fun SloshBg() {
                     val hB = if (hI < 0f) {
                         // el liquido llega exactamente al borde del vaso cuando se empieza a rebosar
                         val c = -hI / 135f
-                        -380f * (if (c < 1f) Math.pow(c.toDouble(), 0.8).toFloat() else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
+                        -380f * (if (c < 1f) c * (0.355f + c * (2.05f - 1.405f * c)) else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
                     } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
                     val dsrf = s.lvl + s.lost + hB
                     val wyUse = if (dsrf > 0f && fy < Y0) {
@@ -421,7 +421,7 @@ fun SloshBg() {
                     val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
                     val hB = if (hI < 0f) {
                         val c = -hI / 135f
-                        -380f * (if (c < 1f) Math.pow(c.toDouble(), 0.8).toFloat() else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
+                        -380f * (if (c < 1f) c * (0.355f + c * (2.05f - 1.405f * c)) else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
                     } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
                     val fy = 0.507f + (s.lvl + s.lost + hB) * u0 / bh
                     val x = px(fx); val y = py(fy)
