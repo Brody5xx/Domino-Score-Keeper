@@ -99,6 +99,16 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
         })
     }
 
+    fun editEntryFull(entryId: String, playerId: String, points: Int, extra: Boolean, by: String, label: String) = update { s ->
+        s.copy(entries = s.entries.map { e ->
+            if (e.id == entryId) e.copy(
+                playerId = playerId, points = points, tie = points == 0, extra = if (points == 0) false else extra,
+                by = if (points == 0) "" else by, label = label, edited = true,
+                history = if (points != e.points) e.history + e.points else e.history,
+            ) else e
+        })
+    }
+
     fun deleteEntry(entryId: String) = update { s ->
         s.copy(entries = s.entries.map { e ->
             if (e.id == entryId) e.copy(deleted = !e.deleted, recovered = e.deleted) else e

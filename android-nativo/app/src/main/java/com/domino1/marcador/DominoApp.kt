@@ -873,11 +873,27 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
         }
 
         editing?.let { e ->
-            NumberDialog(
-                title = t.editPoints, initial = e.points.toString(), confirmText = t.save, t = t,
+            val ep = s.players.firstOrNull { it.id == e.playerId } ?: s.players.first()
+            AddDialog(
+                color = parseColor(ep.color),
+                name = translatePlayerName(ep.name, t),
+                hasPartner = false,
+                members = ep.members,
+                currentTotal = totals[ep.id] ?: 0,
+                target = s.target,
+                t = t,
                 onDismiss = { editing = null },
-                onConfirm = { v ->
-                    vm.editEntry(e.id, v)
+                onAdd = { _, _, _, _ -> },
+                quick = s.quickButtons,
+                onCreateQuick = { n, v -> vm.addQuickButton(n, v) },
+                onEditQuick = { id, n, v -> vm.editQuickButton(id, n, v) },
+                onDeleteQuick = { id -> vm.removeQuickButton(id) },
+                onQuick = { _, _, _ -> },
+                onTie = { },
+                edit = e,
+                players = s.players,
+                onSaveEdit = { pid, pts, ex, who, lab ->
+                    vm.editEntryFull(e.id, pid, pts, ex, who, lab)
                     editing = null
                 },
             )
@@ -1490,11 +1506,21 @@ private fun AddDialog(
     onDeleteQuick: (String) -> Unit,
     onQuick: (QuickButton, Boolean, String) -> Unit,
     onTie: (Boolean) -> Unit,
+    edit: ScoreEntry? = null,
+    players: List<Player> = emptyList(),
+    onSaveEdit: (playerId: String, points: Int, extra: Boolean, who: String, label: String) -> Unit = { _, _, _, _, _ -> },
 ) {
-    var text by remember { mutableStateOf("") }
-    var extra by remember { mutableStateOf(false) }
+    val isEdit = edit != null
+    var text by remember { mutableStateOf(if (edit != null && edit.points > 0) edit.points.toString() else "") }
+    var extra by remember { mutableStateOf(edit?.extra ?: false) }
     var both by remember { mutableStateOf(false) }
-    var who by remember { mutableStateOf("") }
+    var who by remember { mutableStateOf(edit?.by ?: "") }
+    var label by remember { mutableStateOf(edit?.label ?: "") }
+    var selPid by remember { mutableStateOf(edit?.playerId ?: "") }
+    val selPlayer = players.firstOrNull { it.id == selPid }
+    val shownColor = if (selPlayer != null) parseColor(selPlayer.color) else color
+    val shownName = if (selPlayer != null) translatePlayerName(selPlayer.name, t) else name
+    val shownMembers = selPlayer?.members ?: members
     var creating by remember { mutableStateOf(false) }
     var editId by remember { mutableStateOf<String?>(null) }
     val hapticFb = LocalHapticFeedback.current
@@ -1504,7 +1530,10 @@ private fun AddDialog(
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
         val v = text.toIntOrNull()
-        if (v != null && v >= 0) onAdd(v, extra, both, who) else onDismiss()
+        if (isEdit) {
+            val pv = if (text.isBlank()) 0 else text.toIntOrNull()
+            if (pv != null && pv >= 0) onSaveEdit(selPid, pv, extra, who, label.trim().take(24)) else onDismiss()
+        } else if (v != null && v >= 0) onAdd(v, extra, both, who) else onDismiss()
     }
     val pts = text.toIntOrNull()?.takeIf { it > 0 } ?: 0
     val left = target - (currentTotal + pts)
@@ -1519,8 +1548,8 @@ private fun AddDialog(
             val projected by androidx.compose.animation.core.animateIntAsState(currentTotal + pts, tween(250), label = "suma")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f)) {
-                    Text(t.pointsFor + " ", color = C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(name, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text((if (isEdit) t.editPoints + " — " else t.pointsFor + " "), color = C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(shownName, color = shownColor, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
                 Spacer(Modifier.width(8.dp))
                 Row(
@@ -1532,6 +1561,22 @@ private fun AddDialog(
                         Spacer(Modifier.width(5.dp))
                     }
                     Text("$projected", color = color, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                }
+            }
+            if (isEdit && players.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    players.forEach { pl ->
+                        val sel = selPid == pl.id
+                        val pc = parseColor(pl.color)
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) pc.copy(alpha = 0.2f) else C.surface)
+                                .border(1.5.dp, if (sel) pc else C.border, RoundedCornerShape(10.dp))
+                                .hClickable { selPid = pl.id; who = "" }.padding(vertical = 9.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(translatePlayerName(pl.name, t), color = if (sel) pc else C.fg, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp, maxLines = 1) }
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -1556,12 +1601,12 @@ private fun AddDialog(
                 },
             )
             Spacer(Modifier.height(12.dp))
-            Text(
+            if (!isEdit) Text(
                 if (left <= 0) t["willWin"] else t.remaining(left),
                 color = if (left <= 0) color else C.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
-            val names = members.filter { it.isNotBlank() }
+            val names = shownMembers.filter { it.isNotBlank() }
             if (names.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text(t["whoDominated"], color = C.muted, fontSize = 13.sp)
@@ -1580,8 +1625,25 @@ private fun AddDialog(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            if (hasPartner) BoxCheckRow(t.forBoth, both) { both = it }
+            if (hasPartner && !isEdit) BoxCheckRow(t.forBoth, both) { both = it }
             BoxCheckRow(t.extraToggle, extra) { extra = it }
+            if (isEdit) {
+                Spacer(Modifier.height(12.dp))
+                Text(tx(t.lang, "Nota", "Note"), color = C.muted, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                androidx.compose.foundation.text.BasicTextField(
+                    value = label, onValueChange = { if (it.length <= 24) label = it }, singleLine = true,
+                    textStyle = TextStyle(color = C.fg, fontSize = 15.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(C.fg),
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.bg).border(1.dp, C.border, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                            if (label.isEmpty()) Text(tx(t.lang, "Opcional", "Optional"), color = C.muted, fontSize = 15.sp)
+                            inner()
+                        }
+                    },
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text(tx(t.lang, "Botones rápidos", "Quick buttons"), color = C.muted, fontSize = 13.sp)
             Spacer(Modifier.height(6.dp))
@@ -1591,8 +1653,11 @@ private fun AddDialog(
                         Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, Color(0xFF22C55E), RoundedCornerShape(50))
                             .combinedClickable(
                                 onClick = {
-                                    onQuick(qb, both, who)
-                                    if (text.isBlank()) onDismiss()
+                                    if (isEdit) { text = qb.points.toString(); label = qb.name; extra = true }
+                                    else {
+                                        onQuick(qb, both, who)
+                                        if (text.isBlank()) onDismiss()
+                                    }
                                 },
                                 onLongClick = {
                                     hapticFb.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1636,7 +1701,7 @@ private fun AddDialog(
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).border(1.dp, C.border, RoundedCornerShape(50))
-                    .hClickable { onTie(both) }.padding(vertical = 12.dp),
+                    .hClickable { if (isEdit) { text = ""; extra = false; label = ""; submit() } else onTie(both) }.padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
@@ -1651,9 +1716,9 @@ private fun AddDialog(
                     contentAlignment = Alignment.Center,
                 ) { Text(t.cancel, color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(color).hClickable { submit() }.padding(vertical = 13.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(shownColor).hClickable { submit() }.padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(t.add, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                ) { Text(if (isEdit) t.save else t.add, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
