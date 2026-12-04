@@ -487,10 +487,10 @@ fun SloshBg() {
                     val bh2 = (0.006f + 0.011f * dm) * bh * sc
                     drawOval(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Color(0xFFE39A45).copy(alpha = 0.75f), Color(0xFF9A4F14).copy(alpha = 0.55f)),
+                            listOf(Color(0xFFE88F2A).copy(alpha = 0.55f), Color(0xFF8A430F).copy(alpha = 0.30f)),
                             startY = py(yb) - bh2, endY = py(yb) + bh2),
                         topLeft = Offset(px(bx) - bw2 / 2f, py(yb - 0.004f) - bh2), size = androidx.compose.ui.geometry.Size(bw2, bh2 * 2f))
-                    drawOval(Color(0xFFFFF0D2).copy(alpha = 0.55f), topLeft = Offset(px(bx) - bw2 * 0.28f, py(yb - 0.004f) - bh2 * 0.7f), size = androidx.compose.ui.geometry.Size(bw2 * 0.4f, bh2 * 0.4f))
+                    drawOval(Color(0xFFFFE9B8).copy(alpha = 0.7f), topLeft = Offset(px(bx) - bw2 * 0.28f, py(yb - 0.004f) - bh2 * 0.7f), size = androidx.compose.ui.geometry.Size(bw2 * 0.4f, bh2 * 0.4f))
                     val edge = Path().apply {
                         moveTo(px(xin - dirv * 0.085f), py(yb + 0.002f))
                         cubicTo(px(xin - dirv * 0.055f), py(yb - 0.002f * dm), px(xin - dirv * 0.022f), py(top + 0.004f * dm), px(xt), py(top))
@@ -566,7 +566,7 @@ fun SloshBg() {
                     drawCircle(Color(0xFFFFF0D2).copy(alpha = 0.7f * fade), 0.8f * u, Offset(px(xd) - 0.6f * u, py(yd) - 0.8f * u))
                 }
                 val n = 40
-                fun ribbon(wf: Float, shift: Float, col: Color, dx: Float) {
+                fun ribbon(wf: Float, shift: Float, col: Color, dx: Float, swirl: Float = 0f) {
                     val lp = ArrayList<Offset>(n + 1)
                     val rp = ArrayList<Offset>(n + 1)
                     for (q in 0..n) {
@@ -590,8 +590,9 @@ fun SloshBg() {
                             wd *= 1f + 1.4f * fl * fl
                         } else if (uu > 0.9f) wd *= sqrt((1f - (uu - 0.9f) / 0.1f).coerceIn(0f, 1f)) * 0.85f + 0.15f
                         if (uu < 0.05f) wd *= 0.55f + 9f * uu
-                        lp.add(Offset(pp.x + lat + nx * wd / 2f + dx * u, pp.y + ny * wd / 2f))
-                        rp.add(Offset(pp.x + lat - nx * wd / 2f + dx * u, pp.y - ny * wd / 2f))
+                        val swo = if (swirl != 0f) swirl * sin(along * 16f - s.t * 7f + shift) * wd * 0.5f else 0f
+                        lp.add(Offset(pp.x + lat + nx * (wd / 2f + swo) + dx * u, pp.y + ny * (wd / 2f + swo)))
+                        rp.add(Offset(pp.x + lat - nx * (wd / 2f - swo) + dx * u, pp.y - ny * (wd / 2f - swo)))
                     }
                     val poly = Path()
                     poly.moveTo(lp[0].x, lp[0].y)
@@ -601,13 +602,40 @@ fun SloshBg() {
                     drawPath(poly, col)
                 }
                 // cuerpo compacto tipo gelatina: halo, borde oscuro, masa ambar, nucleo claro y brillos
+                ribbon(1.6f, 0f, Color(0xFFE39A45).copy(alpha = 0.06f), 0f)
+                ribbon(1.35f, 0f, Color(0xFFE39A45).copy(alpha = 0.10f), 0f)
                 ribbon(1.18f, 0f, Color(0xFFD98A33).copy(alpha = 0.16f), 0f)
                 ribbon(1.0f, 0f, Color(0xFF4A1F05).copy(alpha = 0.96f), 0f)
                 ribbon(0.88f, 0.4f, Color(0xFF8A430F).copy(alpha = 0.97f), 0f)
                 ribbon(0.66f, 1.1f, Color(0xFFC06E1F).copy(alpha = 0.97f), -0.5f * dirv)
                 ribbon(0.38f, 1.9f, Color(0xFFE79B3E).copy(alpha = 0.95f), -1.2f * dirv)
                 ribbon(0.16f, 2.6f, Color(0xFFFFE0A6).copy(alpha = 0.92f), -2.4f * dirv)
+                // hebras que se cruzan dentro del chorro: da la sensacion de liquido espeso que gira
+                ribbon(0.10f, 0.7f, Color(0xFFFFD08A).copy(alpha = 0.55f), 0f, 0.55f)
+                ribbon(0.07f, 2.3f, Color(0xFF6B2E08).copy(alpha = 0.55f), 0f, -0.5f)
                 ribbon(0.05f, 3.4f, Color(0xFFFFFFFF).copy(alpha = 0.8f), -3.2f * dirv)
+                // destellos de luz que bajan por el chorro
+                for (q in 0 until 4) {
+                    val tq = (s.t * 0.7f + q * 0.25f) % 1f
+                    val ddg = d0 + (d1 - d0) * (0.08f + 0.8f * tq)
+                    val dd2 = (ddg + len * 0.035f).coerceAtMost(d1)
+                    val g1 = pm.getPosition(ddg); val g2 = pm.getPosition(dd2)
+                    val ga = sin(tq * 3.14159f) * wI.coerceAtMost(1f)
+                    drawLine(Color(0xFFFFF4DC).copy(alpha = 0.75f * ga), Offset(g1.x - dirv * 2.5f * u, g1.y), Offset(g2.x - dirv * 2.5f * u, g2.y), strokeWidth = 2.2f * u, cap = StrokeCap.Round)
+                }
+                // burbujitas de aire que suben y bajan con el flujo
+                for (q in 0 until 7) {
+                    val tq = (s.t * 0.5f + q * 0.143f) % 1f
+                    val ddb = d0 + (d1 - d0) * (0.12f + 0.8f * tq)
+                    val pb = pm.getPosition(ddb); val tb = pm.getTangent(ddb)
+                    val wl = (9f + 28f * wI) * u * 0.32f
+                    val off = sin(q * 5.3f + s.t * 0.8f) * wl
+                    val bx2 = pb.x - tb.y * off; val by2 = pb.y + tb.x * off
+                    val br = (0.9f + 0.7f * ((q * 37) % 5) / 5f) * u
+                    val ba = sin(tq * 3.14159f)
+                    drawCircle(Color(0xFFFFE0A6).copy(alpha = 0.5f * ba), br, Offset(bx2, by2))
+                    drawCircle(Color.White.copy(alpha = 0.7f * ba), br * 0.4f, Offset(bx2 - br * 0.3f, by2 - br * 0.3f))
+                }
                 // cabeza redondeada mientras el chorro baja (la gelatina se va estirando)
                 if (s.head[side] < 1f) {
                     val pt = pm.getPosition(d1)
