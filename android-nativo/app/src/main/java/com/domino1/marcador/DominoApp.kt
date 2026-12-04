@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
@@ -1917,7 +1918,7 @@ private fun RenameDialog(
                                             )
                                         }
                                         .pointerInput(nm) {
-                                            androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                                            detectDragGesturesAfterLongPress(
                                                 onDragStart = { off -> moved = 0f; dragName = nm; dragPos = origin + off },
                                                 onDrag = { _, amount -> dragPos += amount; moved += kotlin.math.abs(amount.x) + kotlin.math.abs(amount.y) },
                                                 onDragEnd = {
