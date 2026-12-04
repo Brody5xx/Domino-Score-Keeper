@@ -426,6 +426,7 @@ fun SettingsDialog(s: GameState, t: Str, vm: GameViewModel, onTutorial: () -> Un
                             Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(C.card).border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(start = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Box(Modifier.padding(end = 10.dp).size(14.dp).clip(CircleShape).background(quickCustom(qb.color) ?: Color(0xFF22C55E)))
                             Text(qb.name, color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
                             Text("+${qb.points}", color = C.primary, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                             Box(Modifier.size(44.dp).hClickable { vm.removeQuickButton(qb.id) }, contentAlignment = Alignment.Center) {

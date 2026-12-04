@@ -10,7 +10,9 @@ val PLAYER_COLORS = listOf(
 
 val BG_THEMES = listOf("scatter", "diagonal", "grid", "radial", "giant", "aurora", "stars", "embers", "mesa", "custom")
 
-data class QuickButton(val id: String, val name: String, val points: Int)
+data class QuickButton(val id: String, val name: String, val points: Int, val color: String = "")
+
+val QUICK_COLORS = listOf("", "#3B82F6", "#EF4444", "#F59E0B", "#A855F7", "#EC4899", "#14B8A6", "#F97316", "#0EA5E9", "#84CC16", "#EAB308", "#FFFFFF", "#1F2937")
 
 data class CustomSound(val id: String, val name: String, val path: String)
 
@@ -147,7 +149,7 @@ fun GameState.toJson(): JSONObject = JSONObject()
     .put("turnSeconds", turnSeconds)
     .put("seriesBestOf", seriesBestOf)
     .put("seriesStart", seriesStart)
-    .put("quickButtons", JSONArray(quickButtons.map { JSONObject().put("id", it.id).put("name", it.name).put("points", it.points) }))
+    .put("quickButtons", JSONArray(quickButtons.map { JSONObject().put("id", it.id).put("name", it.name).put("points", it.points).put("color", it.color) }))
     .put("customSounds", JSONArray(customSounds.map { JSONObject().put("id", it.id).put("name", it.name).put("path", it.path) }))
     .put("teamSounds", JSONObject(teamSounds as Map<*, *>))
     .put("previousGames", JSONArray(previousGames.map { it.toJson() }))
@@ -219,7 +221,7 @@ fun parseState(o: JSONObject, fallbackLang: String): GameState {
         turnSeconds = o.optInt("turnSeconds", 0).coerceIn(0, 3600),
         seriesBestOf = o.optInt("seriesBestOf", 0).let { if (it in listOf(0, 3, 5, 7, 9)) it else 0 },
         seriesStart = o.optLong("seriesStart", 0),
-        quickButtons = o.optJSONArray("quickButtons").mapObjects { QuickButton(it.optString("id"), it.optString("name"), it.optInt("points")) }.filter { it.name.isNotBlank() && it.points > 0 },
+        quickButtons = o.optJSONArray("quickButtons").mapObjects { QuickButton(it.optString("id"), it.optString("name"), it.optInt("points"), it.optString("color")) }.filter { it.name.isNotBlank() && it.points > 0 },
         customSounds = o.optJSONArray("customSounds")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { CustomSound(it.optString("id"), it.optString("name"), it.optString("path")) } }
         } ?: emptyList(),

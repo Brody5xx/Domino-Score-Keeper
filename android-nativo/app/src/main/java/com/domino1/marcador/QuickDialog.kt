@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +46,13 @@ import androidx.compose.ui.window.DialogProperties
 
 private val GREEN = Color(0xFF22C55E)
 
+/** Color propio del boton rapido, o null si usa el verde de siempre. */
+fun quickCustom(hex: String): Color? = if (hex.isBlank()) null else runCatching { parseColor(hex) }.getOrNull()
+fun quickBg(hex: String): Color = quickCustom(hex) ?: Color(0x2022C55E)
+fun quickBorder(hex: String): Color = quickCustom(hex)?.let { if (it.luminance() > 0.7f) Color(0xFF9CA3AF) else it.copy(alpha = 1f) } ?: GREEN
+/** Letras que se ven bien sobre el color del boton: oscuras sobre colores claros, blancas sobre oscuros. */
+fun quickText(hex: String, fallback: Color): Color = quickCustom(hex)?.let { if (it.luminance() > 0.45f) Color(0xFF111111) else Color.White } ?: fallback
+
 /** Ventana bonita para crear o editar un boton rapido de puntos. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -54,13 +62,15 @@ fun QuickButtonDialog(
     saveText: String,
     initialName: String,
     initialPoints: String,
+    initialColor: String = "",
     editing: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, Int) -> Unit,
+    onSave: (String, Int, String) -> Unit,
     onDelete: () -> Unit,
 ) {
     var name by remember { mutableStateOf(initialName) }
     var pts by remember { mutableStateOf(initialPoints) }
+    var color by remember { mutableStateOf(initialColor) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val value = pts.toIntOrNull() ?: 0
@@ -87,12 +97,12 @@ fun QuickButtonDialog(
                 // Vista previa
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, GREEN, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 9.dp),
+                        Modifier.clip(RoundedCornerShape(50)).background(quickBg(color)).border(1.dp, quickBorder(color), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(name.ifBlank { tx(lang, "Nombre", "Name") }, color = if (name.isBlank()) C.muted else C.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(name.ifBlank { tx(lang, "Nombre", "Name") }, color = if (name.isBlank()) C.muted else quickText(color, C.fg), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Spacer(Modifier.width(8.dp))
-                        Text("+$value", color = GREEN, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("+$value", color = quickText(color, GREEN), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
                 Text(tx(lang, "Nombre", "Name"), color = C.muted, fontSize = 12.sp)
@@ -132,6 +142,22 @@ fun QuickButtonDialog(
                         ) { Text("+$v", color = if (sel) Color.Black else C.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                     }
                 }
+                Text(tx(lang, "Color", "Color"), color = C.muted, fontSize = 12.sp)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QUICK_COLORS.forEach { hex ->
+                        val sel = hex.equals(color, true)
+                        val c = quickCustom(hex) ?: GREEN
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(if (hex.isBlank()) GREEN.copy(alpha = 0.3f) else c)
+                                .border(if (sel) 3.dp else 1.dp, if (sel) Color.White else Color.White.copy(alpha = 0.25f), CircleShape)
+                                .hClickable { color = hex },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (hex.isBlank()) Text("A", color = GREEN, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                            if (sel && hex.isNotBlank()) Icon(Fi.Check, null, tint = quickText(hex, Color.White), modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
                 if (editing) {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.destructive, RoundedCornerShape(14.dp)).hClickable(onClick = onDelete).padding(vertical = 11.dp),
@@ -150,7 +176,7 @@ fun QuickButtonDialog(
                 ) { Text(cancelText, color = C.fg, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
                 Box(
                     Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (valid) GREEN else GREEN.copy(alpha = 0.3f))
-                        .hClickable(enabled = valid, bounce = true) { onSave(name, value) },
+                        .hClickable(enabled = valid, bounce = true) { onSave(name, value, color) },
                     contentAlignment = Alignment.Center,
                 ) { Text(saveText, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) }
             }

@@ -195,16 +195,16 @@ class GameViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setColorTheme(id: String) = update { s -> if (id in PALETTES.keys) s.copy(colorTheme = id) else s }
 
-    fun addQuickButton(name: String, points: Int) = update { s ->
+    fun addQuickButton(name: String, points: Int, color: String = "") = update { s ->
         val n = name.trim().take(20)
         if (n.isEmpty() || points <= 0 || s.quickButtons.size >= 24) s
-        else s.copy(quickButtons = s.quickButtons + QuickButton(newId(), n, points.coerceAtMost(9999)))
+        else s.copy(quickButtons = s.quickButtons + QuickButton(newId(), n, points.coerceAtMost(9999), color))
     }
 
-    fun editQuickButton(id: String, name: String, points: Int) = update { s ->
+    fun editQuickButton(id: String, name: String, points: Int, color: String = "") = update { s ->
         val n = name.trim().take(20)
         if (n.isEmpty() || points <= 0) s
-        else s.copy(quickButtons = s.quickButtons.map { if (it.id == id) it.copy(name = n, points = points.coerceAtMost(9999)) else it })
+        else s.copy(quickButtons = s.quickButtons.map { if (it.id == id) it.copy(name = n, points = points.coerceAtMost(9999), color = color) else it })
     }
 
     fun removeQuickButton(id: String) = update { s -> s.copy(quickButtons = s.quickButtons.filter { it.id != id }) }

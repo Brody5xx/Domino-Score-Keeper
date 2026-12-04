@@ -853,8 +853,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                     addFor = null
                 },
                 quick = s.quickButtons,
-                onCreateQuick = { n, v -> vm.addQuickButton(n, v) },
-                onEditQuick = { id, n, v -> vm.editQuickButton(id, n, v) },
+                onCreateQuick = { n, v, c -> vm.addQuickButton(n, v, c) },
+                onEditQuick = { id, n, v, c -> vm.editQuickButton(id, n, v, c) },
                 onDeleteQuick = { id -> vm.removeQuickButton(id) },
                 onQuick = { qb, both, whoDid ->
                     vm.addEntry(addPlayer.id, qb.points, true, false, whoDid, qb.name)
@@ -890,8 +890,8 @@ fun DominoApp(vm: GameViewModel, tvm: TournamentViewModel) {
                 onDismiss = { editing = null },
                 onAdd = { _, _, _, _ -> },
                 quick = s.quickButtons,
-                onCreateQuick = { n, v -> vm.addQuickButton(n, v) },
-                onEditQuick = { id, n, v -> vm.editQuickButton(id, n, v) },
+                onCreateQuick = { n, v, c -> vm.addQuickButton(n, v, c) },
+                onEditQuick = { id, n, v, c -> vm.editQuickButton(id, n, v, c) },
                 onDeleteQuick = { id -> vm.removeQuickButton(id) },
                 onQuick = { _, _, _ -> },
                 onTie = { },
@@ -1506,8 +1506,8 @@ private fun AddDialog(
     onDismiss: () -> Unit,
     onAdd: (Int, Boolean, Boolean, String) -> Unit,
     quick: List<QuickButton>,
-    onCreateQuick: (String, Int) -> Unit,
-    onEditQuick: (String, String, Int) -> Unit,
+    onCreateQuick: (String, Int, String) -> Unit,
+    onEditQuick: (String, String, Int, String) -> Unit,
     onDeleteQuick: (String) -> Unit,
     onQuick: (QuickButton, Boolean, String) -> Unit,
     onTie: (Boolean) -> Unit,
@@ -1531,6 +1531,7 @@ private fun AddDialog(
     val hapticFb = LocalHapticFeedback.current
     var qName by remember { mutableStateOf("") }
     var qPts by remember { mutableStateOf("") }
+    var qColor by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
@@ -1655,7 +1656,7 @@ private fun AddDialog(
             SimpleFlow(Modifier.fillMaxWidth(), 8.dp, 8.dp) {
                 quick.forEach { qb ->
                     Row(
-                        Modifier.clip(RoundedCornerShape(50)).background(Color(0x2022C55E)).border(1.dp, Color(0xFF22C55E), RoundedCornerShape(50))
+                        Modifier.clip(RoundedCornerShape(50)).background(quickBg(qb.color)).border(1.dp, quickBorder(qb.color), RoundedCornerShape(50))
                             .combinedClickable(
                                 onClick = {
                                     if (isEdit) { text = qb.points.toString(); label = qb.name; extra = true }
@@ -1666,19 +1667,19 @@ private fun AddDialog(
                                 },
                                 onLongClick = {
                                     hapticFb.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    editId = qb.id; qName = qb.name; qPts = qb.points.toString(); creating = true
+                                    editId = qb.id; qName = qb.name; qPts = qb.points.toString(); qColor = qb.color; creating = true
                                 },
                             ).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(qb.name, color = C.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(qb.name, color = quickText(qb.color, C.fg), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Spacer(Modifier.width(6.dp))
-                        Text("+${qb.points}", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("+${qb.points}", color = quickText(qb.color, Color(0xFF22C55E)), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).border(1.dp, C.muted, RoundedCornerShape(50))
-                        .hClickable(bounce = true) { editId = null; qName = ""; qPts = ""; creating = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        .hClickable(bounce = true) { editId = null; qName = ""; qPts = ""; qColor = ""; creating = true }.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Fi.Plus, null, tint = C.muted, modifier = Modifier.size(14.dp))
@@ -1693,11 +1694,11 @@ private fun AddDialog(
             if (creating) {
                 QuickButtonDialog(
                     lang = t.lang, cancelText = t.cancel, saveText = t.save,
-                    initialName = qName, initialPoints = qPts, editing = editId != null,
+                    initialName = qName, initialPoints = qPts, initialColor = qColor, editing = editId != null,
                     onDismiss = { creating = false },
-                    onSave = { n, v ->
+                    onSave = { n, v, c ->
                         val id = editId
-                        if (id == null) onCreateQuick(n, v) else onEditQuick(id, n, v)
+                        if (id == null) onCreateQuick(n, v, c) else onEditQuick(id, n, v, c)
                         creating = false
                     },
                     onDelete = { editId?.let(onDeleteQuick); creating = false },
