@@ -373,8 +373,29 @@ fun SloshBg() {
                     } else wy
                     val dy = dsrf * u0 * wyUse
                     val dx = 0f
+                    var texY = by - dy
+                    if (dsrf < 0f && fy < YB) {
+                        // liquido elevado: bajo la fina capa de la superficie se usa el cuerpo ambar del liquido
+                        // (no la capa oscura de arriba) para que no se vea una tapa oscura ni se estire en rayas
+                        val dF = -dsrf * u0 / bh
+                        val g0 = (dF / 0.05f).coerceIn(0f, 1f)
+                        val g = g0 * g0 * (3f - 2f * g0)
+                        val ys = Y0 - dF
+                        if (g > 0f && fy >= ys) {
+                            val sd = fy - ys
+                            val m = 0.022f
+                            val lin = Y0 + sd
+                            val nt = if (sd < m) lin else {
+                                val w0 = ((sd - m) / 0.03f).coerceIn(0f, 1f)
+                                val w = w0 * w0 * (3f - 2f * w0)
+                                val body = 0.575f + (fy - (ys + m)).coerceAtLeast(0f) * (YB - 0.575f) / (YB - ys - m)
+                                lin * (1f - w) + body * w
+                            }
+                            texY = ((texY / bh) * (1f - g) + nt * g) * bh
+                        }
+                    }
                     pos.add(Offset(ox + bx * sc, oy + by * sc))
-                    tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), (by - dy).coerceIn(0f, bh - 1f)))
+                    tex.add(Offset((bx - dx).coerceIn(0f, bw - 1f), texY.coerceIn(0f, bh - 1f)))
                     colr.add(Color.White)
                 }
             }
