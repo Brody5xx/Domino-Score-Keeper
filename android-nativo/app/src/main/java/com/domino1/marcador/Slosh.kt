@@ -341,6 +341,19 @@ fun SloshBg() {
             val u0 = bw / 1080f
             val nc = grid.xs.size
             val nr = grid.ys.size
+            // altura (fraccion del alto) de la superficie del liquido en una columna
+            fun surfFy(fx: Float): Float {
+                val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
+                val i0 = p.toInt().coerceAtMost(HN - 2)
+                val f = p - i0
+                val f2 = f * f * (3f - 2f * f)
+                val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
+                val hB = if (hI < 0f) {
+                    val c = -hI / 135f
+                    -380f * (if (c < 1f) c * (0.355f + c * (2.05f - 1.405f * c)) else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
+                } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
+                return 0.507f + (s.lvl + s.lost + hB) * u0 / bh
+            }
             val pos = ArrayList<Offset>(nc * nr)
             val tex = ArrayList<Offset>(nc * nr)
             val colr = ArrayList<Color>(nc * nr)
@@ -415,6 +428,35 @@ fun SloshBg() {
                     )
                 }
             }
+            // volumen extra del liquido elevado: un solo poligono ambar suave entre la superficie y el nivel normal
+            if (!Perf.low) clipPath(clip) {
+                val nt = 72
+                var minY = 1f
+                val ys2 = FloatArray(nt + 1)
+                val xs2 = FloatArray(nt + 1)
+                var any = false
+                for (q in 0..nt) {
+                    val fx = 0.115f + (0.96f - 0.115f) * q / nt
+                    val fyS = surfFy(fx).coerceAtMost(0.507f)
+                    xs2[q] = px(fx); ys2[q] = py(fyS)
+                    if (fyS < 0.497f) any = true
+                    if (fyS < minY) minY = fyS
+                }
+                if (any) {
+                    val poly = Path().apply {
+                        moveTo(xs2[0], ys2[0])
+                        for (q in 1..nt) lineTo(xs2[q], ys2[q])
+                        lineTo(xs2[nt], py(0.507f)); lineTo(xs2[0], py(0.507f)); close()
+                    }
+                    drawPath(
+                        poly,
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color(0xFFD9822B).copy(alpha = 0.34f), Color(0xFFB4601A).copy(alpha = 0.24f), Color(0xFF8A430F).copy(alpha = 0.12f)),
+                            startY = py(minY), endY = py(0.507f)),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
+                    )
+                }
+            }
             // hielos: piezas rigidas (imagenes aparte) que se mueven solas
             clipPath(clip) {
                 for (k in 0 until NB) {
@@ -450,19 +492,6 @@ fun SloshBg() {
                 }
                 drawPath(top, Color(0xFFFFE6B8).copy(alpha = 0.30f), style = Stroke(width = 1.6f * u, cap = StrokeCap.Round))
                 drawPath(shine, Color(0xFFFFB45E).copy(alpha = 0.13f), style = Stroke(width = 7f * u, cap = StrokeCap.Round))
-            }
-            // altura (fraccion del alto) de la superficie del liquido en una columna
-            fun surfFy(fx: Float): Float {
-                val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
-                val i0 = p.toInt().coerceAtMost(HN - 2)
-                val f = p - i0
-                val f2 = f * f * (3f - 2f * f)
-                val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
-                val hB = if (hI < 0f) {
-                    val c = -hI / 135f
-                    -380f * (if (c < 1f) c * (0.355f + c * (2.05f - 1.405f * c)) else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
-                } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
-                return 0.507f + (s.lvl + s.lost + hB) * u0 / bh
             }
             // ---- rebose: el liquido sube sobre el labio, forma una cupula y cae por fuera del vaso ----
             for (side in 0..1) {
@@ -502,7 +531,7 @@ fun SloshBg() {
                 if (s.head[side] <= s.tail[side]) continue
                 val xo = (if (side == 1) 0.978f else 0.044f)
                 val sw = s.sway * dirv
-                val x0 = xin - dirv * 0.075f
+                val x0 = xin - dirv * 0.12f
                 val yA = (surfFy(x0) + 0.004f).coerceAtMost(yb + 0.06f)
                 val sx = xin + dirv * 0.013f
                 val sy = yb - 0.029f * dm.coerceAtLeast(0.3f)
@@ -583,7 +612,7 @@ fun SloshBg() {
                         run {
                             val ds = (dd / preLen).coerceIn(0f, 1f)
                             val sm0 = ds * ds * (3f - 2f * ds)
-                            wd *= 0.3f + 0.7f * sm0
+                            wd *= 0.5f + 0.5f * sm0
                         }
                         if (s.head[side] >= 0.999f && s.tail[side] <= 0.001f) {
                             val fl = ((along - 0.90f) / 0.10f).coerceIn(0f, 1f)
