@@ -155,7 +155,7 @@ fun QuickButtonDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (hex.isBlank()) Text("A", color = GREEN, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                            if (sel && hex.isNotBlank()) Icon(Fi.Check, null, tint = quickText(hex, Color.White), modifier = Modifier.size(16.dp))
+                            if (sel && hex.isNotBlank()) Icon(Fi.Check, null, tint = if ((quickCustom(hex)?.luminance() ?: 0f) > 0.45f) Color(0xFF111111) else Color.White, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
