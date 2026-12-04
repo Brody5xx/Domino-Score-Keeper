@@ -410,8 +410,9 @@ fun SloshBg() {
             }
             // brillo de la superficie: linea fina de luz que sigue el liquido (menisco) y reflejo suave debajo
             if (!Perf.low) clipPath(clip) {
-                val ns = 48
+                val ns = 96
                 val top = Path(); val shine = Path()
+                val xsA = FloatArray(ns + 1); val ysA = FloatArray(ns + 1); val amA = FloatArray(ns + 1)
                 for (q in 0..ns) {
                     val fx = 0.115f + (0.96f - 0.115f) * q / ns
                     val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
@@ -425,10 +426,25 @@ fun SloshBg() {
                     } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
                     val fy = 0.507f + (s.lvl + s.lost + hB) * u0 / bh
                     val x = px(fx); val y = py(fy)
+                    xsA[q] = x; ysA[q] = y; amA[q] = ((-hB) / 140f).coerceIn(0f, 1f)
                     if (q == 0) { top.moveTo(x, y); shine.moveTo(x, y + 2.5f * u) } else { top.lineTo(x, y); shine.lineTo(x, y + 2.5f * u) }
                 }
-                drawPath(top, Color(0xFFFFE6B8).copy(alpha = 0.30f), style = Stroke(width = 1.6f * u, cap = StrokeCap.Round))
+                drawPath(top, Color(0xFFFFE6B8).copy(alpha = 0.20f), style = Stroke(width = 1.6f * u, cap = StrokeCap.Round))
                 drawPath(shine, Color(0xFFFFB45E).copy(alpha = 0.13f), style = Stroke(width = 7f * u, cap = StrokeCap.Round))
+                // el liquido que sube toma cuerpo: capa ambar bajo la superficie (evita que parezca una tapa oscura)
+                val depth = 0.085f * bh * sc
+                for (q in 0 until ns) {
+                    val am = (amA[q] + amA[q + 1]) / 2f
+                    if (am < 0.02f) continue
+                    val y0 = (ysA[q] + ysA[q + 1]) / 2f
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color(0xFFE08A2E).copy(alpha = 0.55f * am), Color(0xFFB4601A).copy(alpha = 0.38f * am), Color.Transparent),
+                            startY = y0, endY = y0 + depth),
+                        topLeft = Offset(xsA[q], y0), size = androidx.compose.ui.geometry.Size(xsA[q + 1] - xsA[q] + 1f, depth),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
+                    )
+                }
             }
             // ---- rebose: el liquido sube sobre el labio, forma una cupula y cae por fuera del vaso ----
             for (side in 0..1) {
