@@ -451,6 +451,19 @@ fun SloshBg() {
                 drawPath(top, Color(0xFFFFE6B8).copy(alpha = 0.30f), style = Stroke(width = 1.6f * u, cap = StrokeCap.Round))
                 drawPath(shine, Color(0xFFFFB45E).copy(alpha = 0.13f), style = Stroke(width = 7f * u, cap = StrokeCap.Round))
             }
+            // altura (fraccion del alto) de la superficie del liquido en una columna
+            fun surfFy(fx: Float): Float {
+                val p = ((fx - 0.165f) / (0.905f - 0.165f)).coerceIn(0f, 1f) * (HN - 1)
+                val i0 = p.toInt().coerceAtMost(HN - 2)
+                val f = p - i0
+                val f2 = f * f * (3f - 2f * f)
+                val hI = s.h[i0] * (1f - f2) + s.h[i0 + 1] * f2
+                val hB = if (hI < 0f) {
+                    val c = -hI / 135f
+                    -380f * (if (c < 1f) c * (0.355f + c * (2.05f - 1.405f * c)) else 1f + 0.12f * (1f - Math.exp((-(c - 1f) * 2f).toDouble()).toFloat()))
+                } else 300f * Math.tanh((hI / 300f).toDouble()).toFloat()
+                return 0.507f + (s.lvl + s.lost + hB) * u0 / bh
+            }
             // ---- rebose: el liquido sube sobre el labio, forma una cupula y cae por fuera del vaso ----
             for (side in 0..1) {
                 val dirv = if (side == 1) 1f else -1f
@@ -489,8 +502,20 @@ fun SloshBg() {
                 if (s.head[side] <= s.tail[side]) continue
                 val xo = (if (side == 1) 0.978f else 0.044f)
                 val sw = s.sway * dirv
+                val x0 = xin - dirv * 0.075f
+                val yA = (surfFy(x0) + 0.004f).coerceAtMost(yb + 0.06f)
+                val sx = xin + dirv * 0.013f
+                val sy = yb - 0.029f * dm.coerceAtLeast(0.3f)
+                // el chorro nace dentro del liquido, sube por la superficie, pasa sobre el labio y baja por fuera
+                val prefix = Path().apply {
+                    moveTo(px(x0), py(yA))
+                    cubicTo(px(x0 + dirv * 0.04f), py(yA - (yA - sy) * 0.12f), px(xin - dirv * 0.012f), py(sy + 0.006f), px(sx), py(sy))
+                }
+                val pmPre = PathMeasure(); pmPre.setPath(prefix, false)
+                val preLen = pmPre.length
                 val path = Path().apply {
-                    moveTo(px(xin + dirv * 0.013f), py(yb - 0.029f * dm.coerceAtLeast(0.3f)))
+                    moveTo(px(x0), py(yA))
+                    cubicTo(px(x0 + dirv * 0.04f), py(yA - (yA - sy) * 0.12f), px(xin - dirv * 0.012f), py(sy + 0.006f), px(sx), py(sy))
                     cubicTo(px(xin + dirv * 0.030f), py(yb - 0.034f * dm.coerceAtLeast(0.3f)), px(xo + dirv * 0.002f), py(0.330f), px(xo), py(0.375f))
                     cubicTo(px(xo), py(0.52f), px(xo + sw * 0.5f), py(0.68f), px(xo + sw), py(0.832f))
                 }
@@ -555,6 +580,11 @@ fun SloshBg() {
                         // el chorro serpentea: ondas laterales que bajan y crecen hacia abajo
                         val lat = (sin(along * 4.5f - s.t * 4f + shift * 0.5f) + 0.4f * sin(along * 9f - s.t * 6.5f + shift)) * along.coerceAtLeast(0f).let { Math.pow(it.toDouble(), 0.9).toFloat() } * (5f + 10f * wI) * u * dirv * -1f
                         var wd = (9f + 28f * wI) * u * wf * wob * (1f - 0.12f * along)
+                        run {
+                            val ds = (dd / preLen).coerceIn(0f, 1f)
+                            val sm0 = ds * ds * (3f - 2f * ds)
+                            wd *= 0.3f + 0.7f * sm0
+                        }
                         if (s.head[side] >= 0.999f && s.tail[side] <= 0.001f) {
                             val fl = ((along - 0.90f) / 0.10f).coerceIn(0f, 1f)
                             wd *= 1f + 1.4f * fl * fl
