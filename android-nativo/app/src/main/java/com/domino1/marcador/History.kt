@@ -165,7 +165,7 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(t.previousGamesTitle, color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(t.previousGamesTitle, color = C.fg, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Box(Modifier.size(40.dp).hClickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(26.dp))
                 }
@@ -197,14 +197,14 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
                 ) {
                     Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text(t.clearHistory, color = C.destructive, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(t.clearHistory, color = C.destructive, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.height(10.dp))
             }
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.primary).hClickable(onClick = onClose).padding(vertical = 15.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(L(lang, "Cerrar", "Close"), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
+            ) { Text(L(lang, "Cerrar", "Close"), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
         }
     }
     deleteId?.let { id ->
@@ -275,7 +275,7 @@ private fun Chevron(open: Boolean, color: Color) {
 @Composable
 private fun Tag(text: String, fg: Color, bg: Color, italic: Boolean = false) {
     Box(Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 9.dp, vertical = 4.dp)) {
-        Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(text, color = fg, fontSize = 10.0.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else null)
     }
 }
@@ -293,10 +293,10 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
         Column(Modifier.fillMaxWidth().hClickable { open = !open }.padding(vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "jugadas", "plays") + (if (g.durationMs > 0) "  ·  " + formatDuration(g.durationMs) else ""),
-                        color = C.muted, fontSize = 12.sp,
+                        color = C.muted, fontSize = 9.5.sp,
                     )
                 }
                 winners.firstOrNull()?.let { w ->
@@ -307,7 +307,7 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                     ) {
                         Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text(translatePlayerName(w.name, t), color = wc, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                        Text(translatePlayerName(w.name, t), color = wc, fontSize = 10.0.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                 }
@@ -330,9 +330,9 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                     ) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(pc))
                         Spacer(Modifier.width(6.dp))
-                        Text(translatePlayerName(p.name, t), color = pc, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
+                        Text(translatePlayerName(p.name, t), color = pc, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
                         Spacer(Modifier.width(7.dp))
-                        Text("$total", color = C.fg, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("$total", color = C.fg, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -347,11 +347,11 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                 Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("#$idx", color = C.muted, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+                        Text("#$idx", color = C.muted, fontSize = 9.5.sp, modifier = Modifier.width(34.dp))
                         Box(Modifier.size(9.dp).clip(CircleShape).background(pc))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            p?.let { translatePlayerName(it.name, t) } ?: "", color = pc, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            p?.let { translatePlayerName(it.name, t) } ?: "", color = pc, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -365,7 +365,7 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                             if (e.deleted) Tag(L(lang, "Borrado", "Deleted"), C.destructive, C.destructive.copy(alpha = 0.14f))
                         }
                         Text(
-                            "+${e.points}", color = if (e.deleted) C.muted else C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            "+${e.points}", color = if (e.deleted) C.muted else C.fg, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
                             textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
                         )
                         if (e.edited && e.history.isNotEmpty()) {
@@ -377,11 +377,11 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                     if (showHist && e.history.isNotEmpty()) {
                         Text(
                             e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
-                            color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp, top = 6.dp),
+                            color = C.muted, fontSize = 9.5.sp, modifier = Modifier.padding(start = 34.dp, top = 6.dp),
                         )
                     }
                     if (e.by.isNotBlank()) {
-                        Text(e.by, color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp, top = 2.dp))
+                        Text(e.by, color = C.muted, fontSize = 9.5.sp, modifier = Modifier.padding(start = 34.dp, top = 2.dp))
                     }
                 }
             }
@@ -392,7 +392,7 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
             ) {
                 Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(L(lang, "Compartir", "Share"), color = C.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(L(lang, "Compartir", "Share"), color = C.primary, fontSize = 10.0.sp, fontWeight = FontWeight.Bold)
             }
         } else {
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
