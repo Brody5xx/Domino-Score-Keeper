@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -147,38 +155,56 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
     var resetStats by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(0) }
     val lang = s.lang
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.88f).dp
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(C.bg).systemBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Fi.Archive, null, tint = C.primary, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(L(lang, "Historial", "History"), color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                if (s.previousGames.isNotEmpty()) {
-                    Box(Modifier.size(40.dp).hClickable { clearAll = true }, contentAlignment = Alignment.Center) {
-                        Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
-                    }
-                }
+        Column(
+            Modifier.padding(horizontal = 14.dp).fillMaxWidth()
+                .then(if (tab == 1) Modifier.height(maxH) else Modifier.heightIn(max = maxH))
+                .clip(RoundedCornerShape(28.dp)).background(C.card)
+                .border(1.dp, C.border, RoundedCornerShape(28.dp))
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(t.previousGamesTitle, color = C.fg, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Box(Modifier.size(40.dp).hClickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                    Icon(Fi.X, null, tint = C.fg, modifier = Modifier.size(22.dp))
+                    Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(26.dp))
                 }
             }
+            Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.card).padding(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.bg).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 listOf(L(lang, "Partidas", "Games"), L(lang, "Estadísticas", "Stats")).forEachIndexed { i, label ->
                     val sel = tab == i
                     val bg by androidx.compose.animation.animateColorAsState(if (sel) C.primary else Color.Transparent, tween(220), label = "tab")
                     Box(
-                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp)).background(bg).hClickable { tab = i },
+                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(bg).hClickable { tab = i },
                         contentAlignment = Alignment.Center,
-                    ) { Text(label, color = if (sel) Color.Black else C.muted, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                    ) { Text(label, color = if (sel) Color.Black else C.muted, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Crossfade(tab, label = "histTab", modifier = Modifier.weight(1f)) { cur ->
+            Crossfade(tab, label = "histTab", modifier = Modifier.weight(1f, fill = tab == 1)) { cur ->
                 if (cur == 0) GamesTab(s, t) { deleteId = it } else StatsTab(s, t) { resetStats = true }
             }
+            Spacer(Modifier.height(12.dp))
+            if (tab == 0 && s.previousGames.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.5.dp, C.destructive, RoundedCornerShape(16.dp))
+                        .hClickable { clearAll = true }.padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(t.clearHistory, color = C.destructive, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.primary).hClickable(onClick = onClose).padding(vertical = 15.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(L(lang, "Cerrar", "Close"), color = Color.Black, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold) }
         }
     }
     deleteId?.let { id ->
@@ -205,18 +231,18 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
 @Composable
 private fun GamesTab(s: GameState, t: Str, onDelete: (String) -> Unit) {
     if (s.previousGames.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 44.dp), contentAlignment = Alignment.Center) {
             Text(t.previousGamesEmpty, color = C.muted, fontSize = 16.sp)
         }
         return
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val fmt = remember(s.lang) { SimpleDateFormat("EEE d MMM yyyy, h:mm a", Locale.getDefault()) }
+    val fmt = remember(s.lang) { SimpleDateFormat("dd MMM yyyy, h:mm a", Locale.getDefault()) }
     val ls = rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize().scrollbar(ls), state = ls, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().scrollbar(ls), state = ls) {
         if (s.entries.isNotEmpty()) item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.primary.copy(alpha = 0.15f)).border(1.dp, C.primary, RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(C.primary.copy(alpha = 0.15f)).border(1.dp, C.primary, RoundedCornerShape(14.dp))
                     .hClickable {
                         shareGameImage(ctx, PreviousGame("cur", System.currentTimeMillis(), s.players, s.entries, s.target, s.mesas, if (s.timerStart > 0 && s.mesas == 0) System.currentTimeMillis() - s.timerStart else 0L), t, L(s.lang, "Partida en curso", "Current game"))
                     }.padding(vertical = 12.dp),
@@ -230,89 +256,140 @@ private fun GamesTab(s: GameState, t: Str, onDelete: (String) -> Unit) {
         items(s.previousGames, key = { it.id }) { g ->
             GameCard(g, s.lang, t, fmt, { onDelete(g.id) }, Modifier.animateItem())
         }
-        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
+@Composable
+private fun Chevron(open: Boolean, color: Color) {
+    val rot by animateFloatAsState(if (open) 180f else 0f, tween(260), label = "chev")
+    Canvas(Modifier.size(24.dp).graphicsLayer { rotationZ = rot }) {
+        val p = Path().apply {
+            moveTo(size.width * 0.22f, size.height * 0.38f)
+            lineTo(size.width * 0.5f, size.height * 0.64f)
+            lineTo(size.width * 0.78f, size.height * 0.38f)
+        }
+        drawPath(p, color, style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun Tag(text: String, fg: Color, bg: Color, italic: Boolean = false) {
+    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 9.dp, vertical = 4.dp)) {
+        Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else null)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateFormat, onDelete: () -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     val totals = remember(g) { computeTotals(g.entries) }
     val liveHands = g.entries.count { !it.deleted }
     val topTotal = g.players.maxOfOrNull { totals[it.id] ?: 0 } ?: 0
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.card)
-            .border(1.dp, if (open) C.primary.copy(alpha = 0.6f) else C.border, RoundedCornerShape(18.dp))
-            .animateContentSize(tween(260))
-            .hClickable { open = !open }
-            .padding(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "anotaciones", "entries") + (if (g.durationMs > 0) "  ·  ⏱ " + formatDuration(g.durationMs) else ""),
-                    color = C.muted, fontSize = 12.sp,
-                )
-            }
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            Box(Modifier.size(36.dp).hClickable { shareGameImage(ctx, g, t, L(lang, "Resultado de la partida", "Game result")) }, contentAlignment = Alignment.Center) {
-                Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(18.dp))
-            }
-            Box(Modifier.size(36.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
-                Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        g.players.forEach { p ->
-            val total = totals[p.id] ?: 0
-            val winner = total >= g.target && total == topTotal
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(parseColor(p.color)))
-                Spacer(Modifier.width(8.dp))
+    val winners = g.players.filter { (totals[it.id] ?: 0) >= g.target && (totals[it.id] ?: 0) == topTotal }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Column(modifier.fillMaxWidth().animateContentSize(tween(280))) {
+        Column(Modifier.fillMaxWidth().hClickable { open = !open }.padding(vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(translatePlayerName(p.name, t), color = parseColor(p.color), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val mem = p.members.filter { it.isNotBlank() }
-                    if (mem.isNotEmpty()) Text(mem.joinToString(" y "), color = C.muted, fontSize = 11.sp, maxLines = 1)
+                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "jugadas", "plays") + (if (g.durationMs > 0) "  ·  " + formatDuration(g.durationMs) else ""),
+                        color = C.muted, fontSize = 14.sp,
+                    )
                 }
-                if (winner) {
-                    Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                winners.firstOrNull()?.let { w ->
+                    val wc = parseColor(w.color)
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).background(wc.copy(alpha = 0.16f)).border(1.5.dp, wc, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(translatePlayerName(w.name, t), color = wc, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
-                Text("$total", color = if (winner) C.primary else C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Chevron(open, C.muted)
+                Box(Modifier.size(36.dp).hClickable { shareGameImage(ctx, g, t, L(lang, "Resultado de la partida", "Game result")) }, contentAlignment = Alignment.Center) {
+                    Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(18.dp))
+                }
+                Box(Modifier.size(36.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
+                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                g.players.forEach { p ->
+                    val pc = parseColor(p.color)
+                    val total = totals[p.id] ?: 0
+                    val isW = winners.any { it.id == p.id }
+                    Row(
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(C.bg)
+                            .border(1.dp, if (isW) pc.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(pc))
+                        Spacer(Modifier.width(8.dp))
+                        Text(translatePlayerName(p.name, t), color = pc, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text("$total", color = C.fg, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
             }
         }
         if (open) {
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
-            g.players.forEach { p ->
-                val list = g.entries.filter { it.playerId == p.id }
-                if (list.isEmpty()) return@forEach
-                Spacer(Modifier.height(10.dp))
-                Text(translatePlayerName(p.name, t), color = parseColor(p.color), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.height(4.dp))
-                var n = 0
-                list.forEach { e ->
-                    if (!e.deleted) n++
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (e.deleted) "–" else "$n", color = C.muted, fontSize = 12.sp, modifier = Modifier.width(22.dp))
+            val n = g.entries.size
+            g.entries.reversed().forEachIndexed { ri, e ->
+                val idx = n - ri
+                val p = g.players.firstOrNull { it.id == e.playerId }
+                val pc = p?.let { parseColor(it.color) } ?: C.muted
+                var showHist by remember(e.id) { mutableStateOf(false) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("#$idx", color = C.muted, fontSize = 15.sp, modifier = Modifier.width(44.dp))
+                        Box(Modifier.size(11.dp).clip(CircleShape).background(pc))
+                        Spacer(Modifier.width(9.dp))
                         Text(
-                            "+${e.points}", color = if (e.deleted) C.muted else parseColor(p.color), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                            textDecoration = if (e.deleted) TextDecoration.LineThrough else null, modifier = Modifier.width(56.dp),
+                            p?.let { translatePlayerName(it.name, t) } ?: "", color = pc, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                            textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        val tags = buildList {
-                            if (e.label.isNotBlank()) add(e.label) else if (e.extra) add("Extras")
-                            if (e.tie) add(L(lang, "Empate", "Tie"))
-                            if (e.edited) add(L(lang, "Editado", "Edited") + (if (e.history.isNotEmpty()) " (" + e.history.joinToString("→") { "+$it" } + ")" else ""))
-                            if (e.deleted) add(L(lang, "Borrado", "Deleted"))
-                            if (e.by.isNotBlank()) add(e.by)
+                        Spacer(Modifier.width(8.dp))
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (e.edited) Tag(L(lang, "Editado", "Edited"), C.muted, C.bg, italic = true)
+                            if (e.recovered && !e.deleted) Tag(t.recovered, C.primary, C.primary.copy(alpha = 0.16f))
+                            if (e.label.isNotBlank()) Tag(e.label, C.primary, C.primary.copy(alpha = 0.16f))
+                            else if (e.extra) Tag("Extras", C.primary, C.primary.copy(alpha = 0.16f))
+                            if (e.tie) Tag(L(lang, "Empate", "Tie"), C.muted, C.bg)
+                            if (e.deleted) Tag(L(lang, "Borrado", "Deleted"), C.destructive, C.destructive.copy(alpha = 0.14f))
                         }
-                        Text(tags.joinToString(" · "), color = C.muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "+${e.points}", color = if (e.deleted) C.muted else C.fg, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold,
+                            textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
+                        )
+                        if (e.edited && e.history.isNotEmpty()) {
+                            Box(Modifier.size(38.dp).hClickable { showHist = !showHist }, contentAlignment = Alignment.Center) {
+                                Icon(Fi.Eye, null, tint = if (showHist) C.primary else C.muted, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    }
+                    if (showHist && e.history.isNotEmpty()) {
+                        Text(
+                            e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
+                            color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 44.dp, top = 6.dp),
+                        )
+                    }
+                    if (e.by.isNotBlank()) {
+                        Text(e.by, color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 44.dp, top = 2.dp))
                     }
                 }
             }
         } else {
-            Text(L(lang, "Toca para ver el detalle", "Tap for details"), color = C.muted.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
         }
     }
 }

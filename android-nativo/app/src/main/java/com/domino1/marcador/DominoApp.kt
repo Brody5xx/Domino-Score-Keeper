@@ -1841,7 +1841,7 @@ private fun RenameDialog(
         slot2.contains(dragPos) -> 2
         else -> 0
     }
-    fun dropOn(slot: Int, nm: String) {
+    val dropOn by androidx.compose.runtime.rememberUpdatedState<(Int, String) -> Unit> { slot, nm ->
         if (slot == 1) { if (nm.equals(m2, true)) m2 = m1; m1 = nm }
         else if (slot == 2) { if (nm.equals(m1, true)) m1 = m2; m2 = nm }
     }
@@ -1890,6 +1890,11 @@ private fun RenameDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = m1, onValueChange = { if (it.length <= 20) m1 = it }, singleLine = true,
+                            trailingIcon = if (m1.isNotBlank()) ({
+                                Box(Modifier.size(32.dp).clip(CircleShape).hClickable { m1 = "" }, contentAlignment = Alignment.Center) {
+                                    Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                                }
+                            }) else null,
                             shape = RoundedCornerShape(14.dp),
                             placeholder = { Text(t.defaultPlayer(1), color = C.muted, fontSize = 14.sp) },
                             textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(),
@@ -1897,6 +1902,11 @@ private fun RenameDialog(
                         )
                         OutlinedTextField(
                             value = m2, onValueChange = { if (it.length <= 20) m2 = it }, singleLine = true,
+                            trailingIcon = if (m2.isNotBlank()) ({
+                                Box(Modifier.size(32.dp).clip(CircleShape).hClickable { m2 = "" }, contentAlignment = Alignment.Center) {
+                                    Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(16.dp))
+                                }
+                            }) else null,
                             shape = RoundedCornerShape(14.dp),
                             placeholder = { Text(t.defaultPlayer(2), color = C.muted, fontSize = 14.sp) },
                             textStyle = TextStyle(color = C.fg, fontSize = 16.sp), colors = fieldColors(),
@@ -1922,7 +1932,14 @@ private fun RenameDialog(
                                         .border(1.dp, if (used) accent else C.border, RoundedCornerShape(20.dp))
                                         .pointerInput(nm, m1, m2) {
                                             detectTapGestures(
-                                                onTap = { if (m1.isBlank()) m1 = nm else if (m2.isBlank() || !m2.equals(nm, true)) m2 = nm },
+                                                onTap = {
+                                                    when {
+                                                        nm.equals(m1, true) -> m1 = ""
+                                                        nm.equals(m2, true) -> m2 = ""
+                                                        m1.isBlank() -> m1 = nm
+                                                        else -> m2 = nm
+                                                    }
+                                                },
                                             )
                                         }
                                         .pointerInput(nm) {
