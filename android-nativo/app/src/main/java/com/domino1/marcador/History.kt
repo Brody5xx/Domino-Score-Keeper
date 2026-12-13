@@ -165,7 +165,7 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(t.previousGamesTitle, color = C.fg, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(t.previousGamesTitle, color = C.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Box(Modifier.size(40.dp).hClickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Icon(Fi.X, null, tint = C.muted, modifier = Modifier.size(26.dp))
                 }
@@ -197,14 +197,14 @@ fun HistoryDialog(s: GameState, t: Str, vm: GameViewModel, onClose: () -> Unit) 
                 ) {
                     Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text(t.clearHistory, color = C.destructive, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(t.clearHistory, color = C.destructive, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.height(10.dp))
             }
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.primary).hClickable(onClick = onClose).padding(vertical = 15.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(L(lang, "Cerrar", "Close"), color = Color.Black, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold) }
+            ) { Text(L(lang, "Cerrar", "Close"), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
         }
     }
     deleteId?.let { id ->
@@ -293,30 +293,27 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
         Column(Modifier.fillMaxWidth().hClickable { open = !open }.padding(vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(fmt.format(Date(g.date)), color = C.fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "${t.gameTarget}: ${g.target}  ·  $liveHands " + L(lang, "jugadas", "plays") + (if (g.durationMs > 0) "  ·  " + formatDuration(g.durationMs) else ""),
-                        color = C.muted, fontSize = 14.sp,
+                        color = C.muted, fontSize = 12.sp,
                     )
                 }
                 winners.firstOrNull()?.let { w ->
                     val wc = parseColor(w.color)
                     Row(
-                        Modifier.clip(RoundedCornerShape(12.dp)).background(wc.copy(alpha = 0.16f)).border(1.5.dp, wc, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier.clip(RoundedCornerShape(12.dp)).background(wc.copy(alpha = 0.16f)).border(1.5.dp, wc, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(translatePlayerName(w.name, t), color = wc, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
+                        Icon(Fi.Trophy, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(translatePlayerName(w.name, t), color = wc, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 110.dp))
                     }
                     Spacer(Modifier.width(6.dp))
                 }
                 Chevron(open, C.muted)
-                Box(Modifier.size(36.dp).hClickable { shareGameImage(ctx, g, t, L(lang, "Resultado de la partida", "Game result")) }, contentAlignment = Alignment.Center) {
-                    Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(18.dp))
-                }
                 Box(Modifier.size(36.dp).hClickable(onClick = onDelete), contentAlignment = Alignment.Center) {
-                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(20.dp))
+                    Icon(Fi.Trash2, null, tint = C.destructive, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -328,14 +325,14 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                     Row(
                         Modifier.clip(RoundedCornerShape(14.dp)).background(C.bg)
                             .border(1.dp, if (isW) pc.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(12.dp).clip(CircleShape).background(pc))
-                        Spacer(Modifier.width(8.dp))
-                        Text(translatePlayerName(p.name, t), color = pc, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text("$total", color = C.fg, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(pc))
+                        Spacer(Modifier.width(6.dp))
+                        Text(translatePlayerName(p.name, t), color = pc, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("$total", color = C.fg, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -348,13 +345,13 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                 val pc = p?.let { parseColor(it.color) } ?: C.muted
                 var showHist by remember(e.id) { mutableStateOf(false) }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
-                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("#$idx", color = C.muted, fontSize = 15.sp, modifier = Modifier.width(44.dp))
-                        Box(Modifier.size(11.dp).clip(CircleShape).background(pc))
-                        Spacer(Modifier.width(9.dp))
+                        Text("#$idx", color = C.muted, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(pc))
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            p?.let { translatePlayerName(it.name, t) } ?: "", color = pc, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                            p?.let { translatePlayerName(it.name, t) } ?: "", color = pc, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                             textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -368,25 +365,34 @@ private fun GameCard(g: PreviousGame, lang: String, t: Str, fmt: SimpleDateForma
                             if (e.deleted) Tag(L(lang, "Borrado", "Deleted"), C.destructive, C.destructive.copy(alpha = 0.14f))
                         }
                         Text(
-                            "+${e.points}", color = if (e.deleted) C.muted else C.fg, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold,
+                            "+${e.points}", color = if (e.deleted) C.muted else C.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                             textDecoration = if (e.deleted) TextDecoration.LineThrough else null,
                         )
                         if (e.edited && e.history.isNotEmpty()) {
-                            Box(Modifier.size(38.dp).hClickable { showHist = !showHist }, contentAlignment = Alignment.Center) {
-                                Icon(Fi.Eye, null, tint = if (showHist) C.primary else C.muted, modifier = Modifier.size(22.dp))
+                            Box(Modifier.size(32.dp).hClickable { showHist = !showHist }, contentAlignment = Alignment.Center) {
+                                Icon(Fi.Eye, null, tint = if (showHist) C.primary else C.muted, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                     if (showHist && e.history.isNotEmpty()) {
                         Text(
                             e.history.joinToString("  →  ") { "+$it" } + "  →  +${e.points}",
-                            color = C.muted, fontSize = 13.sp, modifier = Modifier.padding(start = 44.dp, top = 6.dp),
+                            color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp, top = 6.dp),
                         )
                     }
                     if (e.by.isNotBlank()) {
-                        Text(e.by, color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 44.dp, top = 2.dp))
+                        Text(e.by, color = C.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp, top = 2.dp))
                     }
                 }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp).hClickable { shareGameImage(ctx, g, t, L(lang, "Resultado de la partida", "Game result")) }.padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Fi.Share2, null, tint = C.primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(L(lang, "Compartir", "Share"), color = C.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         } else {
             Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
